@@ -37,7 +37,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:10px}.brand h1{font-size:20px;font-weight:700}.brand small{display:block;color:var(--muted);font-size:12px;font-weight:400}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .steps button{flex-direction:column;align-items:flex-start;gap:3px;text-align:start;padding:9px 12px;min-height:54px}
 .steps b{font:600 11px/1 var(--fb);color:var(--muted)}.steps span{font-size:13px;font-weight:600}
 .steps button[aria-current=step]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
@@ -67,7 +67,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 <nav class="steps" id="steps" aria-label="שלבים"></nav>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint">Version 2026-12-16 07:12 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint">Version 2026-12-16 08:03 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 
 <style>
@@ -81,6 +81,15 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;cursor:pointer;background:var(--surface);min-height:46px}
 .opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.form label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-start}
+.opt.rec{background:#fffbe0}.opt.rec:has(input:checked){background:#fff4bf}.recnote{display:block;font-style:normal;font-size:11px;font-weight:600;color:#c62f2f;margin-top:3px}
+:root[data-theme=dark] .opt.rec{background:#3a3620}
+.bigtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.bigtabs button{justify-content:flex-start;gap:10px;min-height:58px;padding:10px 14px;text-align:start;border-width:1.5px}
+.bigtabs b{font:700 15px var(--fm);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);flex:none}
+.bigtabs span{font-weight:700;font-size:14px}.bigtabs small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.bigtabs button[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft)}.bigtabs button[aria-selected=true] b{background:var(--accent);color:var(--accent-ink)}
+@media(max-width:760px){.bigtabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .opt i{font:600 12px/1 var(--fm);font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);flex:none}
 .opt input{width:18px;height:18px;min-height:0;accent-color:var(--accent);flex:none}.opt span{font-weight:600}.opt small{display:block;color:var(--muted);font-weight:400;font-size:11px}
 .footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
@@ -504,10 +513,10 @@ function buildModel(R, name) {
     basePin: true, baseFix: false,  // office default: pinned at the bottom; the engineer ticks 'fixed' when wanted (both = envelope)
     s1: { K: 'Ka', on: false }, s2: { K: 'K0', on: true, slabs: slabs.map(y => ({ y, on: true })), slabSrc },
     wallapOn: true, gWallap: 1.4,
-    gE: 1.4, gQ: 1.4, gW: 1.25,   // office: earth and temporary 1.4, water 1.25 (ultimate); service = 1.0
+    qOn: q > 0, gE: 1.4, gQ: 1.4, gW: 1.25,   // office: earth and temporary 1.4, water 1.25 (ultimate); service = 1.0
     sec: { type: pileName ? 'pile' : 'panel', D, s, h, cover: 0.075, fck: 30, fyk: 500, bar: 16, stir: 10,
       gc: 1.5, gs: 1.15, acc: 0.85, rhoPile: 0.005, rhoPanel: 0.0025, sigN: 2 * GW * 10, Nextra: 0,
-      sp: 0.20, lbF: 60, stdMain: '12,14,16', stdAdd: '6,7,8', noSteel: 0.5, starter: 0.5, ancClear: 0.5,
+      sp: 0.20, lbF: 60, Lmin: 5, Lmax: 16, noSteel: 0.5, starter: 0.5, ancClear: 0.5,
       stTop: 2.0, stTopSp: 0.10, sMax: 0.20, rhoW: 0.001, pileStMin: 8, pileStSp: 0.15, spMain: 'auto', legs: 4, wkLim: 0.3, crackOn: true, dMax1: 25 },
     guessed: { D, s, h }
   };
@@ -527,7 +536,7 @@ function pressureAt(m, y, Kkey) {
   }
   const L = layerAt(m, y + 1e-6);
   const K = Kkey === 'K0' ? L.K0 : Kkey === 'K05' ? 0.5 : L.Ka;
-  return { e: K * sv, s: K * m.q, w: y < m.wt ? m.gw * (m.wt - y) : 0, K };
+  return { e: K * sv, s: m.qOn === false ? 0 : K * m.q, w: y < m.wt ? m.gw * (m.wt - y) : 0, K };
 }
 function layerAt(m, y) { let L = m.layers[0]; for (const l of m.layers) if (y <= l.top + 1e-9) L = l; return L; }
 
@@ -764,7 +773,9 @@ function capOf(m, d, n) { return m.sec.type === 'pile' ? n * abar(d) : abar(d) *
 function layout(m, rows, g) {
   const sc = m.sec, pile = sc.type === 'pile';
   const yb0 = +(m.toe + sc.noSteel).toFixed(2), yt0 = +(m.top + sc.starter).toFixed(2);
-  const stdM = listOf(sc.stdMain), stdA = listOf(sc.stdAdd);
+  // bar lengths: whole metres between Lmin and Lmax (office default 5–16 m)
+  const Lmn = Math.max(1, Math.round(sc.Lmin || 5)), Lmx = Math.max(Lmn, Math.round(sc.Lmax || 16));
+  const stdM = Array.from({ length: Lmx - Lmn + 1 }, (_, i) => Lmn + i), stdA = stdM;
   const lapOf = d => Math.ceil(2 * sc.lbF * d / 1000 / 0.1 - 1e-9) * 0.1;       // 2Lb, rounded up to 10 cm
   const lbOf = d => Math.ceil(sc.lbF * d / 1000 / 0.1 - 1e-9) * 0.1;
   const anc = m.anchors.map(a => a.y);
@@ -827,9 +838,13 @@ function layout(m, rows, g) {
     adds.sort((a, b) => a.layer - b.layer || b.top - a.top);
     const mg = [];
     for (const a of adds) { const p = mg[mg.length - 1]; if (p && p.layer === a.layer && p.bot - a.top < 1.0) { p.bot = Math.min(p.bot, a.bot); if (cap(a) > cap(p)) { p.d = a.d; p.sp = a.sp; } p.n = Math.max(p.n, a.n); p.peak = Math.max(p.peak, a.peak); } else mg.push({ ...a }); }
+    // extra bars longer than the longest bar are split into pieces lapped 2Lb, like the main bars
+    for (let k = mg.length - 1; k >= 0; k--) { const a = mg[k]; if (a.top - a.bot <= Math.max(...stdM) + 1e-6) continue;
+      const pcs = splitMain(a.top - a.bot, lapOf(a.d), stdM, a.bot, hitsAnchor).list.map(p => ({ ...a, bot: p.bot, top: Math.min(p.top, a.top + 0.5), lapped: true }));
+      mg.splice(k, 1, ...pcs); }
     mg.forEach(a => { a.need = [a.bot, a.top]; place(a); });
     for (let k = 1; k < mg.length; k++) { const p = mg[k - 1], a = mg[k];
-      if (p.layer === a.layer && p.bot < a.top - 1e-6) { const nb = { ...(cap(a) > cap(p) ? a : p), n: Math.max(p.n, a.n), top: Math.max(p.need[1], a.need[1]), bot: Math.min(p.need[0], a.need[0]) };
+      if (p.layer === a.layer && p.bot < a.top - 1e-6 && !(p.lapped && a.lapped)) { const nb = { ...(cap(a) > cap(p) ? a : p), n: Math.max(p.n, a.n), top: Math.max(p.need[1], a.need[1]), bot: Math.min(p.need[0], a.need[0]) };
         if (nb.top - nb.bot <= Math.max(...stdM) + 1e-6) { nb.need = [nb.bot, nb.top]; place(nb); mg.splice(k - 1, 2, nb); k--; } } }
     if (mg.some(a => a.L > Math.max(...stdM))) warn.push('תוספת ברזל ארוכה מאורך מוט סטנדרטי. יש לפצל בחפייה.');
     const F = { d: best.d, n: best.n, sp: pile ? null : spMain, cb: best.cb, lap, pieces: pieces.list, adds: mg, req, warn };
@@ -857,13 +872,14 @@ function splitMain(T, lap, std, yb0, hits) {
   let best = null;
   // two or three pieces: bottom pieces from the standard list, the top piece rounded up to whole metres
   const cands = [];
-  for (const a of std) { const rest = T - a + lap; if (rest <= Lmax + 1e-6) cands.push([a, Math.ceil(rest - 1e-6)]); }
-  for (const a of std) for (const b of std) { const rest = T - a - b + 2 * lap; if (rest > 0.5 && rest <= Lmax + 1e-6) cands.push([a, b, Math.ceil(rest - 1e-6)]); }
+  const Lmin = Math.min(...std), up = r => Math.max(Lmin, Math.ceil(r - 1e-6));
+  for (const a of std) { const rest = T - a + lap; if (rest <= Lmax + 1e-6) cands.push([a, up(rest)]); }
+  for (const a of std) for (const b of std) { const rest = T - a - b + 2 * lap; if (rest > 0 && rest <= Lmax + 1e-6) cands.push([a, b, up(rest)]); }
   for (const c of cands) {
     let y = yb0, list = [], bad = 0;
     c.forEach((L, i) => { const bot = i ? y - lap : y; list.push({ bot, top: bot + L, L }); if (i) bad += hits(bot, y) ? 1 : 0; y = bot + L; });
     const top = c[c.length - 1], nice = std.includes(top) || std.map(v => v / 2).includes(top) ? 0 : 1;
-    const score = c.length * 100 + bad * 50 + nice * 5 + (top < 4 ? 20 : 0) + c.reduce((a, b) => a + b, 0) * 0.01;
+    const score = c.length * 100 + bad * 50 + nice * 5 + (Lmax - Math.min(...c)) * 2 + c.reduce((a, b) => a + b, 0) * 0.5;   // fewest pieces, laps clear of anchors, no short pieces, least steel
     if (!best || score < best.score) best = { score, list, bad };
   }
   if (!best) return { list: [{ bot: yb0, top: yb0 + T, L: Math.ceil(T) }], warn: 'הקיר ארוך מ-3 מוטות סטנדרטיים.' };
@@ -1055,6 +1071,7 @@ async function openFiles(files) {
       else { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (r) msgs.push(r); else { S.seen.add(key); S.reports.at(-1).key = key; } }
     } catch (e) { msgs.push(`${esc(f.name)}: לא ניתן לקרוא (${esc(e.message || e)}).`); }
   }
+  for (const k in S.assign) if (!S.assign[k]) delete S.assign[k];
   autoAssign(); showMsg(msgs.join('<br>'), 'crit'); render();
 }
 function loadDemo() {
@@ -1065,12 +1082,22 @@ function loadDemo() {
 }
 // section number from a name: "EX_3*" -> 3, "Project_3-3" -> 3, "pile_6_1-1" -> 1
 const secNo = s => { const m = String(s).match(/(\d+)-\1(?!\d)/) || String(s).match(/EX[_-]?(\d+)/i) || String(s).match(/(\d+)\**$/); return m ? +m[1] : null; };
+// how close a report is to a section: levels of the wall and of the anchors
+function match(sec, m0) {
+  const dTop = Math.abs(m0.top - sec.top), dExc = sec.exc == null ? 0.5 : Math.abs(m0.exc - sec.exc), dToe = Math.abs(m0.toe - sec.toe);
+  const wa = m0.anchors.map(a => a.y), da = sec.anchors.map(a => a.y), n = Math.min(wa.length, da.length);
+  let dA = 0, maxA = 0; for (let i = 0; i < n; i++) { const x = Math.abs(wa[i] - da[i]); dA += x; maxA = Math.max(maxA, x); }
+  const same = wa.length === da.length, score = dTop + dExc + 0.5 * dToe + 2 * Math.abs(wa.length - da.length) + (n ? dA / n : 0);
+  const cat = same && Math.max(dTop, dExc, dToe, maxA) <= 0.05 ? 'full' : same && score <= 1.5 ? 'close' : 'partial';
+  return { score, cat };
+}
+const CAT = { full: 'התאמה מלאה לחתך המוצג', close: 'התאמה קרובה לחתך המוצג', partial: 'התאמה חלקית לחתך המוצג' };
+const allSecs = () => S.drawings.flatMap(d => d.sections.map(s => ({ key: d.id + ':' + s.title, s })));
+function bestFor(sec) { let b = null; for (const r of S.reports) { const x = match(sec, r.m0); if (!b || x.score < b.score) b = { ...x, id: r.id }; } return b; }
 function autoAssign() {
-  for (const r of S.reports) {
-    if (S.assign[r.id]) continue;
-    const n = secNo(r.runId) ?? secNo(r.name), set = new Set();
-    for (const d of S.drawings) for (const s of d.sections) if (n != null && secNo(s.title) === n) set.add(d.id + ':' + s.title);
-    S.assign[r.id] = set;
+  for (const { key, s } of allSecs()) {
+    if (key in S.assign) continue;
+    const b = bestFor(s); S.assign[key] = b && b.cat !== 'partial' ? b.id : null;
   }
 }
 function showMsg(h, kind = '') { S.msg = h ? `<div class="msg ${kind}">${h}</div>` : ''; const m = $('#msg'); if (m) m.innerHTML = S.msg; }
@@ -1079,10 +1106,9 @@ const secByKey = k => { const [d, t] = k.split(/:(.*)/s); const dr = S.drawings.
 // ---------- jobs: one report applied to one section of the drawing
 function makeJobs() {
   const old = new Map(S.jobs.map(j => [j.id, j])); const jobs = [];
-  for (const r of S.reports) {
-    const keys = [...(S.assign[r.id] || [])];
-    if (!keys.length && !S.drawings.length) keys.push(null);
-    for (const k of keys) {
+  const pairs = S.drawings.length ? allSecs().filter(o => S.assign[o.key]).map(o => [S.reports.find(r => r.id === S.assign[o.key]), o.key]).filter(p => p[0]) : S.reports.map(r => [r, null]);
+  for (const [r, k] of pairs) {
+    {
       const id = r.id + '|' + (k || '-');
       if (old.has(id)) { jobs.push(old.get(id)); continue; }
       const sec = k ? secByKey(k) : null;
@@ -1106,14 +1132,14 @@ function checks(j) {
   const wa = w.anchors, da = d ? d.anchors : [];
   const n = Math.max(wa.length, da.length); let bad = 0; const det = [];
   for (let i = 0; i < n; i++) {
-    const a = wa[i], b = da[i]; const ang = b?.incl ?? a?.incl ?? 0; const T = a ? a.H / Math.cos(ang * Math.PI / 180) : null;   // inclined force at the drawing's angle
+    const a = wa[i], b = da[i]; const ang = b?.incl ?? a?.incl ?? 0; const T = a ? Math.round(Math.max(a.H / Math.cos(a.incl * Math.PI / 180), a.H / Math.cos(ang * Math.PI / 180)) / GW) * GW : null;   // along the anchor axis, the worse of the two angles, whole tonnes
     const issues = [];
     if (!a) issues.push('חסר ב-WALLAP'); else if (!b) issues.push('חסר בתכנית');
-    else { if (Math.abs(a.y - b.y) > 0.05) issues.push(`מפלס ${a.y > b.y ? 'גבוה' : 'נמוך'} ב-${Math.abs(a.y - b.y).toFixed(2)} מ׳`); if (b.incl != null && Math.abs(a.incl - b.incl) > 0.5) issues.push(`זווית ב-WALLAP ${a.incl}°, בתכנית ${b.incl}°. הכוח המשופע חושב לפי ${b.incl}°`); if (b.T != null && Math.abs(T / GW - b.T) / b.T > 0.1) issues.push(`כוח ${fx(T / GW)} t/m מול ${b.T} t/m בתכנית`); }
+    else { if (Math.abs(a.y - b.y) > 0.05) issues.push(`מפלס ${a.y > b.y ? 'גבוה' : 'נמוך'} ב-${Math.abs(a.y - b.y).toFixed(2)} מ׳`); if (b.incl != null && Math.abs(a.incl - b.incl) > 0.5) issues.push(`זווית ב-WALLAP ${a.incl}°, בתכנית ${b.incl}°. הכוח בציר העוגן לפי המחמיר מבין השתיים (${Math.max(a.incl, b.incl)}°); הזווית בשרטוט מהתכנית`); if (b.T != null && Math.abs(T / GW - b.T) / b.T > 0.1) issues.push(`כוח ${fx(T / GW)} t/m מול ${b.T} t/m בתכנית`); }
     if (issues.length) bad++;
-    det.push({ i: i + 1, w: a ? `${el(a.y)} · ${a.incl}° · H ${fu(a.H)} → T(${ang}°) ${fu(T)} ${u.Fm}` : '–', d: b ? `${el(b.y)}${b.guess ? '?' : ''} · ${b.incl ?? '?'}° · ${b.T != null ? b.T + ' t/m' : '?'}` : '–', st: issues.length ? 'warn' : 'ok', note: issues.join('; ') });
+    det.push({ i: i + 1, w: a ? `${el(a.y)} · ${a.incl}° · H ${fu(a.H)} → T ${Math.round(T / GW)} t/m` : '–', d: b ? `${el(b.y)}${b.guess ? '?' : ''} · ${b.incl ?? '?'}° · ${b.T != null ? b.T + ' t/m' : '?'}` : '–', st: issues.length ? 'warn' : 'ok', note: issues.join('; ') });
   }
-  out.push({ key: 'anch', label: `עוגנים (${wa.length} ב-WALLAP, ${d ? da.length : '–'} בתכנית)`, w: '', d: '', diff: '', st: !d ? 'miss' : bad ? 'warn' : 'ok', note: bad ? `${bad} עוגנים עם אי-התאמה` : '', det });
+  out.push({ key: 'anch', label: `עוגנים (${wa.length} ב-WALLAP, ${d ? da.length : '–'} בתכנית)`, w: '', d: '', diff: '', st: !d ? 'miss' : bad ? 'warn' : 'ok', note: d && wa.length !== da.length ? `⚠ מספר העוגנים שונה: ${wa.length} ב-WALLAP מול ${da.length} בתכנית. סתירה שיש לברר; יסומן בשרטוט.` : bad ? `${bad} עוגנים עם אי-התאמה` : '', det });
   return out;
 }
 function buildJobModel(j) {
@@ -1122,12 +1148,21 @@ function buildJobModel(j) {
   if (d) {
     if (use('top', d.top)) m.top = d.top; if (use('gl', d.gl)) m.gl = d.gl; if (use('toe', d.toe)) m.toe = d.toe;
     if (use('exc', d.exc)) { m.exc = d.exc; m.base = d.exc; }
-    // the inclined anchor force = WALLAP horizontal component / cos(angle on the sections drawing); consultants often run 15° while the drawing says 17°
-    if (P.anch !== 'd') m.anchors.forEach((a, i) => { const b = d.anchors[i]; if (b && b.incl != null) { a.inclW = a.incl; a.incl = b.incl; } });
-    if (P.anch === 'd' && d.anchors.length) m.anchors = d.anchors.map((b, i) => { const a = m.anchors[i]; const incl = b.incl ?? a?.incl ?? 15; const H = a ? a.H : (b.T || 0) * GW * Math.cos(incl * Math.PI / 180); return { no: i + 1, y: b.y, incl, inclW: a?.incl, H, stage: a?.stage }; });
+    // anchors: levels by the choice above; angle from the drawing only; force along the anchor axis = WALLAP horizontal
+    // component over cos of the worse (steeper) of the two angles, rounded to whole tonnes
+    const da = d.anchors, wa = m.anchors;
+    if (da.length && da.length === wa.length) m.anchors = wa.map((a, i) => { const b = da[i], th = b.incl ?? a.incl, Hw = a.H;
+      const T = Math.round(Math.max(Hw / Math.cos(a.incl * Math.PI / 180), Hw / Math.cos(th * Math.PI / 180)) / GW) * GW;
+      return { ...a, y: P.anch === 'd' ? b.y : a.y, incl: th, inclW: a.incl, T, H: T * Math.cos(th * Math.PI / 180) }; });
+    else if (da.length) m.anchorMismatch = { w: wa.length, d: da.length };
   }
   if (j.over) { for (const [k, v] of Object.entries(j.over.top || {})) m[k] = typeof v === 'object' && v ? { ...m[k], ...v } : v; Object.assign(m.sec, j.over.sec || {}); }
   m.s2.slabs = j.slabs.filter(y => y > m.base && y <= m.top + 0.01).sort((a, b) => b - a).map(y => ({ y, on: (j.slabOn || {})[y.toFixed(2)] !== false }));
+  m.anchors.forEach((a, i) => { if (a.T == null) a.T = Math.round(a.H / Math.cos(a.incl * Math.PI / 180) / GW) * GW;
+    // pile walls: anchor spacing from WALLAP when given, else whole pile bays within 1.5–2.5 m and ≤ 60 t per anchor
+    const st = j.rep.R.struts.find(x => x.no === a.no), s0 = st && st.spacing > 1.01 ? st.spacing : null;
+    if (m.sec.type === 'pile') { const sp = m.sec.s, opts = [1, 2, 3, 4, 5, 6].map(k => +(k * sp).toFixed(2)).filter(v => v >= 1.5 - 1e-6 && v <= 2.5 + 1e-6);
+      a.sa = s0 || opts.filter(v => a.T / GW * v <= 60 + 1e-6).at(-1) || opts[0] || +(Math.max(1, Math.round(1.5 / sp)) * sp).toFixed(2); } });
   m.runId = j.title;
   return m;
 }
@@ -1151,10 +1186,12 @@ const vtxt = (x, y, t, c = 'var(--ink)', size = 10) => `<text transform="transla
 const series = (rows, k) => rows.filter(r => r[k] != null && isFinite(r[k])).map(r => ({ y: r.y, v: r[k] }));
 const caseSeries = (rows, id, k) => rows.filter(r => r.c[id] && r.c[id][k] != null).map(r => ({ y: r.y, v: r.c[id][k] }));
 const argmaxR = (a, f) => { let b = null; for (const x of a) if (b == null || f(x) > f(b)) b = x; return b; };
+const ancText = (m, a) => { const T = Math.round(a.T / GW); return m.sec.type === 'pile' ? `${T}t/m (${Math.round(T * a.sa)}t@${a.sa}m)` : `${T}t/m`; };
 const CASE = { s1p: ['var(--s1)', '5 3'], s1f: ['var(--s1)', ''], s2p: ['var(--s2)', '5 3'], s2f: ['var(--s2)', ''] };
 const ckBox = (x, y, on, attr, label) => `<g class="ck" ${attr} role="checkbox" aria-checked="${on}" tabindex="0" aria-label="${esc(label)}"><rect x="${x}" y="${y - 6}" width="12" height="12" rx="2"/>${on ? `<path d="M${x + 2.5} ${y}l2.5 3 5-6" stroke="var(--s2)" stroke-width="2" fill="none"/>` : `<path d="M${x + 3} ${y - 3}l6 6m0-6l-6 6" stroke="var(--crit)" stroke-width="1.8"/>`}</g>`;
 
-function section(m, fr, sol, W = 420) {
+function section(m, fr, sol, W = 420, opt = {}) {
+  const bars = opt.bars !== false;
   const Y = fr.Y, k = fr.k, sc = m.sec, L = sol.L, pile = sc.type === 'pile', u = U();
   const tw = fr.exact ? (pile ? sc.D : sc.h) * k : Math.max(10, Math.min(26, (pile ? sc.D : sc.h) * k)), xw0 = W * 0.62, xw1 = xw0 + tw;
   let s = `<defs><pattern id="hs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--soil)" stroke-width="2"/></pattern></defs>`;
@@ -1163,10 +1200,15 @@ function section(m, fr, sol, W = 420) {
   if (m.wt > m.toe && m.wt < m.gl) s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="5 3"/><path d="M${W - 30} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>`;
   for (const sl of m.s2.slabs) s += `<rect x="${xw0 * 0.05}" y="${Y(sl.y)}" width="${xw0 * 0.95}" height="${Math.max(3, 0.3 * k)}" fill="${sl.on ? 'var(--grid)' : 'none'}" stroke="var(--line)" ${sl.on ? '' : 'stroke-dasharray="3 2"'}/>`;
   s += `<rect x="${xw0}" y="${Y(m.top)}" width="${tw}" height="${Y(m.toe) - Y(m.top)}" fill="${pile ? 'var(--surface-2)' : 'color-mix(in srgb,var(--water) 28%,var(--surface))'}" stroke="var(--wall)" stroke-width="1.4"/>`;
-  for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, lx = xw1 + Ln * 0.55, ly = Y(a.y) + Ln * 0.55 * Math.sin(r) - 6;
-    s += `<line x1="${xw1}" y1="${Y(a.y)}" x2="${xw1 + Ln * Math.cos(r)}" y2="${Y(a.y) + Ln * Math.sin(r)}" stroke="var(--wall)" stroke-width="1.5" opacity=".55"/>` + lbl(lx, ly, `${fu(a.H / Math.cos(r), 0)} ${u.Fm} · ${a.incl}°${a.inclW != null && Math.abs(a.inclW - a.incl) > 0.5 ? ` (WALLAP ${a.inclW}°)` : ''}`, 'var(--ink-2)', 'middle', `transform="rotate(${a.incl} ${lx.toFixed(1)} ${ly.toFixed(1)})"`); }
+  for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, lx = xw1 + Ln * 0.58, ly = Y(a.y) + Ln * 0.58 * Math.sin(r) - 6, ya = Y(a.y), R0 = 34;
+    s += `<line x1="${xw1}" y1="${ya}" x2="${xw1 + Ln * Math.cos(r)}" y2="${ya + Ln * Math.sin(r)}" stroke="var(--anchor)" stroke-width="2"/>`;
+    // angle between the horizontal and the anchor, as on the drawings
+    s += `<line x1="${xw1}" x2="${xw1 + R0 + 8}" y1="${ya}" y2="${ya}" stroke="var(--ink-2)" stroke-width=".8"/><path d="M${xw1 + R0} ${ya}A${R0} ${R0} 0 0 1 ${xw1 + R0 * Math.cos(r)} ${ya + R0 * Math.sin(r)}" fill="none" stroke="var(--ink-2)" stroke-width=".8"/>` + lbl(xw1 + R0 + 4, ya + R0 * Math.sin(r / 2) + 4, `${a.incl}°`, 'var(--ink)', 'start');
+    s += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="var(--anchor)" text-anchor="middle" font-size="12" font-weight="700" paint-order="stroke" stroke="var(--surface)" stroke-width="3" transform="rotate(${a.incl} ${lx.toFixed(1)} ${ly.toFixed(1)})">${esc(ancText(m, a))}${m.anchorMismatch ? ' <tspan fill="var(--crit)">⚠</tspan>' : ''}</text>`; }
+  if (m.anchorMismatch) s += lbl(W - 4, Y(m.top) + 14, `⚠ ${m.anchorMismatch.w} עוגנים ב-WALLAP, ${m.anchorMismatch.d} בתכנית`, 'var(--crit)', 'end');
   for (const [y, c] of [[m.top, 'var(--ink)'], [m.exc, 'var(--envl)'], [m.toe, 'var(--ink)'], ...m.anchors.map(a => [a.y, 'var(--ink-2)'])]) s += `<path d="M${xw0 - 24} ${Y(y) - 7}h11l-5.5 7z" fill="${c}"/>` + lbl(xw0 - 28, Y(y) - 1, el(y), c, 'end');
   const xs = xw1 + 10;
+  if (!bars) { s += wallMark(m, fr, xw0, xw1, W); return fig('חתך וסכמה', `${wallName(m)} · ללא פריסת ברזל`, W, s); }
   for (const z of sol.stir.zones) { const y1 = Y(z.top), y2 = Y(z.bot); s += `<path d="M${xs - 3} ${y1}h6M${xs} ${y1}V${y2}M${xs - 3} ${y2}h6" stroke="var(--anchor)" fill="none"/>`; if (y2 - y1 > 60) s += vtxt(xs + 9, (y1 + y2) / 2, `Ø${z.d}@${cmS(z.sp)} ${pile ? 'ספירלה' : 'חישוקים'} · ${Lcm(z.top - z.bot)}`, 'var(--anchor)'); }
   // bars: outer face (ב.ח) and inner face (ב.פ) in their own colours; extra bars of layer 1 sit between the main bars, "ש.2" is a second layer
   const col = i => xw0 - 82 - i * 17; let ci = 0;
@@ -1195,6 +1237,16 @@ function section(m, fr, sol, W = 420) {
   return fig('חתך ופריסת ברזל', `${pile ? `כלונס Ø${Math.round(sc.D * 100)} @ ${sc.s} מ׳` : `קיר סלארי ${Math.round(sc.h * 100)} ס״מ`} · ב.ח כחול · ב.פ סגול`, W, s);
 }
 // static scheme with the loads that act on it; slab and base checkboxes switch supports on and off
+const wallName = m => m.sec.type === 'pile' ? `כלונסאות Ø${Math.round(m.sec.D * 100)} @${Math.round(m.sec.s * 100)}` : `קיר סלארי ${Math.round(m.sec.h * 100)} ס״מ`;
+// strong wall type label with an arrow, and a dimension line across the wall thickness
+function wallMark(m, fr, xw0, xw1, W) {
+  const Y = fr.Y, yd = Y(m.top) + 26, ym = (Y(m.top) + Y(m.toe)) / 2, t = Math.round((m.sec.type === 'pile' ? m.sec.D : m.sec.h) * 100);
+  let s = `<path d="M${xw0} ${yd - 6}v12M${xw1} ${yd - 6}v12M${xw0 - 16} ${yd}H${xw1 + 16}" stroke="var(--accent)" stroke-width="1.4" fill="none"/><path d="M${xw0} ${yd}l-6 -3v6zM${xw1} ${yd}l6 -3v6z" fill="var(--accent)"/>` + lbl(xw1 + 20, yd + 4, String(t), 'var(--accent)', 'start', 'font-size="12" font-weight="700"');
+  s += `<path d="M${xw0 - 4} ${ym}H${xw0 - 70}" stroke="var(--accent)" stroke-width="1.6"/><path d="M${xw0 - 2} ${ym}l-9 -4.5v9z" fill="var(--accent)"/>`;
+  s += `<text x="${xw0 - 74}" y="${ym - 6}" text-anchor="end" fill="var(--accent)" font-size="13" font-weight="700" paint-order="stroke" stroke="var(--surface)" stroke-width="3">${esc(wallName(m))}</text>` + lbl(xw0 - 74, ym + 10, `I = ${(m.I || 0).toFixed(5)} m⁴/m (WALLAP)`, 'var(--ink-2)', 'end');
+  return s;
+}
+const SOILC = ['#d9c48f', '#c9a86a', '#b9c79a', '#a7b8c9', '#d6a98f', '#c2b3d6'];
 function scheme(m, fr, sol, W = 270) {
   const Y = fr.Y, x = W * 0.36, u = U();
   let s = guides(m, fr, W);
@@ -1203,7 +1255,13 @@ function scheme(m, fr, sol, W = 270) {
   const P = ys.map(y => ({ y, ...pressureAt(m, y, m.s2.K) }));
   const mx = Math.max(1, ...P.map(p => p.s + p.e + p.w)), sx = (W - x - 30) / mx;
   const poly = (f0, f1, fill, op) => { const a = P.map(p => `${(x + f1(p) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`), b = P.slice().reverse().map(p => `${(x + f0(p) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`); return `<path d="M${[...a, ...b].join('L')}Z" fill="${fill}" opacity="${op}"/>`; };
-  s += poly(p => 0, p => p.s, 'var(--temp)', 0.45) + poly(p => p.s, p => p.s + p.e, 'var(--soil)', 0.75) + poly(p => p.s + p.e, p => p.s + p.e + p.w, 'var(--water)', 0.3);
+  s += poly(p => 0, p => p.s, 'var(--temp)', 0.45) + poly(p => p.s + p.e, p => p.s + p.e + p.w, 'var(--water)', 0.3);
+  // earth pressure, one colour per soil layer, with its name and unit weight
+  m.layers.forEach((l, li) => { const nx = m.layers[li + 1], yt = Math.min(l.top, m.gl, m.top), yb = Math.max(nx ? nx.top : m.base, m.base); if (yt <= yb) return;
+    const seg = P.filter(p => p.y <= yt + 1e-6 && p.y >= yb - 1e-6); if (seg.length < 2) return;
+    const a = seg.map(p => `${(x + (p.s + p.e) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`), b = seg.slice().reverse().map(p => `${(x + p.s * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`);
+    s += `<path d="M${[...a, ...b].join('L')}Z" fill="${SOILC[li % SOILC.length]}" opacity=".85" stroke="var(--surface)" stroke-width=".6"/>`;
+    const ym = (Y(yt) + Y(yb)) / 2; if (Y(yb) - Y(yt) > 22) s += lbl(W - 4, ym - 2, l.name, 'var(--ink)', 'end', 'font-size="10"') + lbl(W - 4, ym + 11, `γ ${fu(l.g, 2)} · ${m.s2.K === 'K05' ? 'K0 0.5' : (m.s2.K === 'Ka' ? 'Ka ' + l.Ka : 'K0 ' + l.K0)}`, 'var(--ink)', 'end', 'font-size="10" font-weight="700"'); });
   const pb = P[P.length - 1];
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
   s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
@@ -1248,25 +1306,41 @@ function wkDiag(m, fr, sol, W = 200) {
   return fig('רוחב סדק wk', `מ״מ · מותר ${lim}`, W, s);
 }
 
+// ---------- step 2: the reports in the WALLAP reader, before any calculation
+function stepReader() {
+  return `<div class="panel" style="padding:0;overflow:hidden"><div class="phead" style="padding:12px 16px 0"><h2>דוחות WALLAP</h2><span class="hint">סיכום וחתך הקיר עם שלבי ביצוע העוגנים. בדקו את סוג הקיר והאינרציה.</span></div>
+    <iframe id="reader" data-all="1" src="reader.html" title="WALLAP Reader" style="width:100%;height:1200px;border:0;display:block;background:var(--bg)"></iframe></div>
+  <div class="footer"><button type="button" data-go="1">חזרה</button><button type="button" class="primary" data-go="3">המשך: שיוך דוחות לחתכים</button></div>`;
+}
+// wall type from the inertia, written only when one size fits exactly
+function wallType(I) {
+  const hits = [];
+  for (let t = 0.4; t <= 1.5001; t += 0.05) if (Math.abs(t ** 3 / 12 - I) / I < 0.005) hits.push(`קיר סלארי ${Math.round(t * 100)} ס״מ`);
+  for (let D = 0.4; D <= 1.5001; D += 0.05) for (let s = D; s <= 3 * D + 1e-9; s += 0.05) if (Math.abs(Math.PI * D ** 4 / 64 / s - I) / I < 0.005) hits.push(`כלונס Ø${Math.round(D * 100)} @${Math.round(s * 100)}`);
+  return hits.length === 1 ? hits[0] : null;
+}
 // ---------- step 1: files
 function stepFiles() {
   return `<div class="panel"><label class="drop" id="drop"><b>גררו לכאן תכנית חתכים ודוחות WALLAP</b><span class="hint">קבצי PDF. אפשר כמה יחד. התכנית מזוהה לפי כותרות החתכים (EX_1, 1-1) והמפלסים שעליה.</span><span class="btn primary">בחירת קבצים<input type="file" accept=".pdf,application/pdf" multiple data-file></span></label></div>
   <div class="files">
-    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button><div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
-    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button><div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">עדיין לא נטען דוח.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button><div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">Version 2026-12-16 08:03 UTC · עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button><div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">Version 2026-12-16 08:03 UTC · עדיין לא נטען דוח.</p>'}</div></div>
   </div>
-  <div class="footer"><span class="hint">${S.reports.length ? '' : 'יש לטעון לפחות דוח WALLAP אחד.'}</span><button type="button" class="primary" data-go="2" ${S.reports.length ? '' : 'disabled'}>המשך: שיוך דוחות לחתכים</button></div>`;
+  <div class="footer"><span class="hint">${S.reports.length ? '' : 'יש לטעון לפחות דוח WALLAP אחד.'}</span><button type="button" class="primary" data-go="2" ${S.reports.length ? '' : 'disabled'}>המשך: דוחות WALLAP</button></div>`;
 }
-// ---------- step 2: which sections does each report cover
+// ---------- step 3: for every section of the drawing, which WALLAP report to use
 function stepAssign() {
-  if (!S.drawings.length) return `<div class="panel"><p>לא נטענה תכנית חתכים, ולכן כל דוח WALLAP יחושב כחתך עצמאי לפי הנתונים שבו.</p></div><div class="footer"><button type="button" data-go="1">חזרה</button><button type="button" class="primary" data-go="3">המשך לבדיקה</button></div>`;
-  const all = S.drawings.flatMap(d => d.sections.map(s => ({ key: d.id + ':' + s.title, s, d })));
-  return S.reports.map(r => `<div class="panel q"><div class="ask">בעבור אילו חתכים להריץ חישוב לפי דוח WALLAP <span class="chip acc">${esc(r.runId)}</span>?</div>
-    <div class="hint">אפשר לבחור כמה חתכים. ${S.assign[r.id]?.size ? 'סומנו מראש לפי מספר החתך.' : ''}</div>
-    <div class="opts">${all.map((o, i) => `<label class="opt"><input type="checkbox" data-as="${r.id}" value="${esc(o.key)}" ${S.assign[r.id]?.has(o.key) ? 'checked' : ''}><i>${String.fromCharCode(1488 + (i % 22))}</i><span>${esc(o.s.title)}<small><span class="num" dir="ltr">${el(o.s.top)} → ${el(o.s.toe)}</span> · ${o.s.anchors.length} עוגנים</small></span></label>`).join('')}</div></div>`).join('')
-  + `<div class="footer"><button type="button" data-go="1">חזרה</button><span class="hint">${nAssigned()} שיוכים</span><button type="button" class="primary" data-go="3" ${nAssigned() ? '' : 'disabled'}>המשך: בדיקת התאמה</button></div>`;
+  if (!S.drawings.length) return `<div class="panel"><p>לא נטענה תכנית חתכים, ולכן כל דוח WALLAP יחושב כחתך עצמאי לפי הנתונים שבו.</p></div><div class="footer"><button type="button" data-go="2">חזרה</button><button type="button" class="primary" data-go="4">המשך לבדיקה</button></div>`;
+  return allSecs().map(({ key, s }) => {
+    const b = bestFor(s), cur = S.assign[key] ?? null;
+    return `<div class="panel q"><div class="ask">עבור חתך <span class="chip acc">${esc(s.title)}</span> השתמש בדוח WALLAP:</div>
+    <div class="hint"><span class="num" dir="ltr">${el(s.top)} → ${el(s.toe)}</span> · חפירה <span class="num" dir="ltr">${el(s.exc)}</span> · ${s.anchors.length} עוגנים</div>
+    <div class="opts">${S.reports.map((r, i) => { const x = match(s, r.m0), rec = b && b.id === r.id;
+      return `<label class="opt${rec ? ' rec' : ''}"><input type="radio" name="as-${esc(key)}" data-as="${esc(key)}" value="${r.id}" ${cur === r.id ? 'checked' : ''}><i>${String.fromCharCode(1488 + (i % 22))}</i><span>${esc(r.runId)}<small><span class="num" dir="ltr">${el(r.m0.top)} → ${el(r.m0.toe)}</span> · ${r.m0.anchors.length} עוגנים</small>${rec ? `<em class="recnote">${CAT[x.cat]}</em>` : ''}</span></label>`; }).join('')}
+    <label class="opt"><input type="radio" name="as-${esc(key)}" data-as="${esc(key)}" value="" ${cur ? '' : 'checked'}><i>—</i><span>לא לחשב חתך זה</span></label></div></div>`;
+  }).join('') + `<div class="footer"><button type="button" data-go="2">חזרה</button><span class="hint">${nAssigned()} חתכים לחישוב</span><button type="button" class="primary" data-go="4" ${nAssigned() ? '' : 'disabled'}>המשך: בדיקת התאמה</button></div>`;
 }
-const nAssigned = () => S.reports.reduce((a, r) => a + (S.assign[r.id]?.size || 0), 0);
+const nAssigned = () => S.drawings.length ? allSecs().filter(o => S.assign[o.key] && S.reports.some(r => r.id === S.assign[o.key])).length : S.reports.length;
 // ---------- step 3: pre-calculation check
 function stepCheck() {
   const stc = { ok: ['good', '✓ תואם'], warn: ['warn', '⚠ אי-התאמה'], miss: ['crit', '— חסר'] };
@@ -1283,7 +1357,7 @@ function stepCheck() {
       ${j.sec && j.sec.bars.length ? `<p class="hint" style="margin-top:8px">ברזל שמופיע כבר בתכנית: ${esc(j.sec.bars.join(', '))}</p>` : ''}
     </div>`;
   }).join('');
-  return (out || '<div class="panel">אין חתכים לבדיקה.</div>') + `<div class="footer"><button type="button" data-go="2">חזרה</button><span class="hint">סימון "תכנית" או "WALLAP" קובע מאיזה מקור נלקח כל ערך לחישוב.</span><button type="button" class="primary" data-run>אישור והרצת חישוב</button></div>`;
+  return (out || '<div class="panel">אין חתכים לבדיקה.</div>') + `<div class="footer"><button type="button" data-go="3">חזרה</button><span class="hint">סימון "תכנית" או "WALLAP" קובע מאיזה מקור נלקח כל ערך לחישוב.</span><button type="button" class="primary" data-run>אישור והרצת חישוב</button></div>`;
 }
 
 // ---------- step 4: results
@@ -1294,7 +1368,8 @@ function stepResults() {
   const j = S.jobs[S.cur], sol = solveJob(j), m = j.m, sc = m.sec, u = U(), g = sol.gov, pile = sc.type === 'pile', F = sol.L.faces;
   const wkMax = Math.max(g.wk.ckOut.wk, g.wk.ckIn.wk);
   const bars = f => pile ? `${F[f].n}Ø${F[f].d}` : `Ø${F[f].d}@${cmS(F[f].sp)}`;
-  const tabs = [['sheet', 'חתך וסכמה'], ['wallap', 'WALLAP'], ['rebar', 'חישוב ברזל'], ['crack', 'סדיקה'], ['list', 'רשימת ברזל'], ['set', 'הגדרות']];
+  const tabs = [['scheme', 'חתך וסכמה סטטית', 'עומסים, סמכים ומעטפות'], ['rebar', 'מעטפות ופריסת ברזל', 'ברזל, רשימה וייצוא'], ['calc', 'חישוב ברזל', 'כפיפה וגזירה לפי התקן'], ['crack', 'סדיקה', 'MSER · MCRACK']];
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'scheme';
   return `<div class="jobs">${S.jobs.map((x, i) => `<button type="button" data-job="${i}" aria-pressed="${i === S.cur}">${solveJob(x).crit.length ? '<span style="color:var(--crit)" title="תכן לא תקין">⚠</span> ' : ''}${esc(x.title)} <span class="hint">· ${esc(x.rep.runId)}</span></button>`).join('')}</div>
   <div class="titleblock"><div><div class="tb-l">חתך</div><div class="tb-v big">${esc(j.title)}</div><div class="tb-s">WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
     <div><div class="tb-l">קיר</div><div class="tb-v">${pile ? `כלונסאות Ø${Math.round(sc.D * 100)}` : `סלארי ${Math.round(sc.h * 100)}`}</div><div class="tb-s">${pile ? `כל ${sc.s} מ׳` : 'למטר'} · כיסוי ${(sc.cover * 100).toFixed(1)}</div></div>
@@ -1310,8 +1385,8 @@ function stepResults() {
     <div class="kpi ${wkMax > sc.wkLim + 1e-6 ? 'bad' : 'ok'}"><span class="l">רוחב סדק מרבי</span><span class="v">${fx(wkMax, 2)}<span>מ״מ</span></span><span class="s">מותר ${sc.wkLim} · ${el(g.wk.y)}</span></div>
     <div class="kpi"><span class="l">ב.ח · ב.פ (ראשי)</span><span class="v" style="font-size:18px">${bars('out')} · ${bars('in')}</span><span class="s">${['out', 'in'].reduce((a, f) => a + F[f].adds.length, 0)} תוספות ברזל${['out', 'in'].some(f => F[f].adds.some(a => a.layer === 2)) ? ' · כולל שכבה 2' : ''} · חפייה ${Lcm(F.out.lap)}</span></div>
   </div>
-  <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('')}</div>
-  <div class="sheet">${({ sheet: tabSheet, wallap: tabWallap, rebar: tabRebar, crack: tabCrack, list: tabList, set: tabSet })[S.tab](j)}</div>`;
+  <div class="bigtabs" role="tablist">${tabs.map(([k, t, sub], i) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}"><b>${i + 1}</b><span>${t}<small>${sub}</small></span></button>`).join('')}</div>
+  <div class="sheet">${({ scheme: tabScheme, rebar: tabLayout, calc: tabRebar, crack: tabCrack })[S.tab](j)}</div>`;
 }
 // plain-language account of the loads and factors, with the values at the bottom support
 function loadsNote(j, mode) {
@@ -1380,16 +1455,30 @@ function tabWallap(j) {
 }
 function hookReader() {
   const f = document.getElementById('reader'); if (!f) return;
-  const r = S.reports.find(x => x.id === f.dataset.rep);
   f.addEventListener('load', () => {
     try {
       const w = f.contentWindow, d = f.contentDocument;
       if (!w.loadText) throw new Error('no reader');
-      const st = d.createElement('style'); st.textContent = '.topbar #loadExample{display:none}'; d.head.appendChild(st);
-      w.loadText(r.text, r.name, false);
+      const st = d.createElement('style');
+      st.textContent = '#loadExample,#tab-loads,#tab-forces,#tab-anchors,#tab-design,#tab-stages,#tab-export{display:none!important} line.wall{stroke-width:7px!important} .wt-lab{font:700 13px Heebo,Arial,sans-serif;fill:#c2521b} .wt-i{font:500 11px "IBM Plex Mono",monospace;fill:#48545a}';
+      d.head.appendChild(st);
+      S.reports.forEach((r, i) => w.loadText(r.text, r.name, false, i < S.reports.length - 1));
+      // wall type and inertia beside the wall on the drawings
+      const mark = () => {
+        const rep = S.reports.find(r => r.name === (w.S && w.S.R && w.S.reports.find(x => x.R === w.S.R)?.name)) || S.reports.at(-1);
+        const I = rep.R.wall.I, t = I ? wallType(I) : null;
+        d.querySelectorAll('svg').forEach(svg => { const L = svg.querySelector('line.wall'); if (!L || svg.querySelector('.wt-lab')) return;
+          const x = +L.getAttribute('x1'), y1 = +L.getAttribute('y1'), y2 = +L.getAttribute('y2'), y = y1 + (y2 - y1) * 0.55, NS = 'http://www.w3.org/2000/svg';
+          const g = d.createElementNS(NS, 'g'); g.setAttribute('class', 'wt');
+          g.innerHTML = `<line x1="${x - 70}" y1="${y}" x2="${x - 6}" y2="${y}" stroke="#c2521b" stroke-width="1.5"/><path d="M${x - 6} ${y}l-8 -4v8z" fill="#c2521b"/>` +
+            (t ? `<text class="wt-lab" x="${x - 74}" y="${y - 4}" text-anchor="end">${t}</text>` : '') +
+            `<text class="wt-i" x="${x - 74}" y="${y + (t ? 12 : -4)}" text-anchor="end">I = ${I ? I.toFixed(5) : '–'} m⁴/m</text>`;
+          svg.appendChild(g); });
+      };
+      mark(); new w.MutationObserver(() => mark()).observe(d.body, { childList: true, subtree: true });
       const fit = () => { f.style.height = Math.max(900, d.documentElement.scrollHeight + 20) + 'px'; };
-      fit(); new (w.ResizeObserver || ResizeObserver)(fit).observe(d.body);
-    } catch (e) { f.parentElement.hidden = true; const fb = document.getElementById('wfall'); if (fb) fb.hidden = false; }
+      fit(); new w.ResizeObserver(fit).observe(d.body);
+    } catch (e) { f.outerHTML = '<p class="msg crit">קורא ה-WALLAP לא נטען. הוא פועל רק מתוך האתר.</p>'; }
   });
 }
 function tabWallapSummary(j) {
@@ -1410,13 +1499,13 @@ function tabWallapSummary(j) {
   <details class="panel" id="pdfbox" data-rep="${r.id}"><summary style="cursor:pointer"><b>הדוח המקורי (PDF)</b> <span class="hint">${r.bytes ? 'נפתח כאן, עמוד אחר עמוד' : 'לא זמין לדוח זה'}</span></summary><div id="pdfpages" style="display:grid;gap:12px;margin-top:12px;justify-items:center"></div></details>`;
 }
 async function showPdf(r, box) {
-  if (!r.bytes || box.dataset.done) return; box.dataset.done = 1; box.innerHTML = '<p class="hint">טוען…</p>';
+  if (!r.bytes || box.dataset.done) return; box.dataset.done = 1; box.innerHTML = '<p class="hint">Version 2026-12-16 08:03 UTC · טוען…</p>';
   try { const lib = await getPdf(), doc = await lib.getDocument({ data: r.bytes.slice(), verbosity: 0 }).promise; box.innerHTML = '';
     const W = Math.min(900, box.clientWidth || 900);
     for (let p = 1; p <= doc.numPages; p++) { const page = await doc.getPage(p), v0 = page.getViewport({ scale: 1 }), sc = W / v0.width * (devicePixelRatio || 1), vp = page.getViewport({ scale: sc });
       const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.cssText = `width:${W}px;max-width:100%;border:1px solid var(--line);background:#fff`; box.appendChild(c);
       await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; }
-  } catch (e) { box.innerHTML = `<p class="hint">לא ניתן להציג את הקובץ (${esc(e.message || e)}).</p>`; delete box.dataset.done; }
+  } catch (e) { box.innerHTML = `<p class="hint">Version 2026-12-16 08:03 UTC · לא ניתן להציג את הקובץ (${esc(e.message || e)}).</p>`; delete box.dataset.done; }
 }
 
 // side calculation for the reinforcement, by the code, at the governing level of each face
@@ -1501,16 +1590,51 @@ function exportBar(j) {
   return `<div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><b>ייצוא PDF של החתך והברזל</b> <span class="hint">בקנה מידה אמיתי. ברירת המחדל לפי גובה החתך: 1:${defScale(j.m)}</span></div>
     <div style="display:flex;gap:8px;align-items:center"><div class="seg">${[25, 50, 100].map(v => `<button type="button" data-scale="${v}" aria-pressed="${d === v}">1:${v}</button>`).join('')}</div><button type="button" class="primary" data-export>ייצוא PDF</button></div></div>`;
 }
+// tab 1: the static scheme and its loads, no bars; checklist and settings below
+function tabScheme(j) {
+  const m = j.m, sol = j.sol, fr = frame(m), u = U(), ck = j.checks || {};
+  return `<div class="panel"><div class="phead"><h2>חתך וסכמה סטטית</h2><span class="hint">✓ / ✗ ליד כל תקרה קובעים אם היא סמך; בבסיס פרקי (ברירת מחדל) או רתום</span></div>
+  <div class="row">${section(m, fr, sol, 380, { bars: false })}${scheme(m, fr, sol, 300)}${diag(m, fr, sol, 'M', 230)}${diag(m, fr, sol, 'V', 200)}</div>
+  <div class="legend" style="margin-top:8px">${sol.cases.map(c => `<span><i class="${CASE[c.id][1] ? 'd' : ''}" style="border-color:${CASE[c.id][0]}"></i>${esc(c.label)}</span>`).join('')}<span><i class="d" style="border-color:var(--wl)"></i>WALLAP ×${m.gWallap}</span><span><i class="f" style="background:var(--env)"></i>מעטפת מחמירה</span><span><i class="f" style="background:var(--temp);opacity:.6"></i>עומס זמני K·q</span><span><i class="f" style="background:${SOILC[0]}"></i>עפר לפי שכבות</span><span><i class="f" style="background:var(--water);opacity:.4"></i>מים</span></div></div>
+  <div class="panel"><div class="phead"><h2>עומסים בגב הקיר</h2><span class="hint">מקדמי הרס: עפר ${m.gE} · זמני ${m.gQ} · מים ${m.gW}</span></div>
+    <div class="form">
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-setc="qOn" ${m.qOn !== false ? 'checked' : ''}> עומס זמני מלבני, מפורס אחיד לכל גובה הקיר ${j.rep.m0.q > 0 ? `<span class="chip">בדוח WALLAP: ${fu(j.rep.m0.q, 2)} ${u.P}</span>` : '<span class="chip warn">אין בדוח WALLAP · לבחינת המהנדס (במשרד לפחות 1.5 t/m²)</span>'}</label>
+      <label>q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>
+      <label>מי תהום בצד הקרקע (מ׳)<input type="number" data-set="wt" value="${m.wt}" step="0.05"></label>
+      <div class="hint" style="align-self:end">${m.wt > m.base ? `לחץ מים משולשי מ-${el(m.wt)} עד ${el(m.base)}, לפי דוח הקרקע.` : 'מי התהום מתחת לסמך התחתון: אין לחץ מים בסכמה.'}</div>
+    </div></div>
+  ${loadsNote(j, 'uls')}
+  <div class="grid2"><div class="panel"><h2 style="margin-bottom:8px">צ׳ק-ליסט לאישור מהנדס</h2>${CHECKS.map(([k, f]) => `<label class="chk"><input type="checkbox" data-chk="${k}" ${ck[k] ? 'checked' : ''}> ${esc(f(m))}</label>`).join('')}</div>${reactions(j)}</div>
+  <details class="panel" open><summary style="cursor:pointer"><b>הגדרות החתך</b> <span class="hint">· חתך וחומרים, מקדמים, כללי פריסה</span></summary><div style="margin-top:12px">${tabSet(j)}</div></details>`;
+}
+// required vs provided steel: inner face to the left, outer face to the right
+function asDiag(m, fr, sol, W = 190) {
+  const rows = sol.rows, mx = Math.max(1, ...rows.flatMap(r => [r.reqOut, r.reqIn, r.provOut, r.provIn]).filter(isFinite)), x0 = W / 2, sx = (W / 2 - 16) / mx, X = v => x0 + v * sx;
+  let s = guides(m, fr, W);
+  for (const [rq, pv, sg, c] of [['reqIn', 'provIn', -1, 'var(--bin)'], ['reqOut', 'provOut', 1, 'var(--bout)']]) {
+    const pr = series(rows, pv).map(p => ({ y: p.y, v: sg * p.v })), rr = series(rows, rq).map(p => ({ y: p.y, v: sg * p.v }));
+    s += `<path d="${path(pr, X, fr)}L${x0} ${fr.Y(pr.at(-1).y)}L${x0} ${fr.Y(pr[0].y)}Z" fill="${c}" opacity=".15"/><path d="${path(pr, X, fr)}" fill="none" stroke="${c}" stroke-width="1.5"/><path d="${path(rr, X, fr)}" fill="none" stroke="var(--envl)" stroke-width="1.6"/>`;
+  }
+  s += `<line x1="${x0}" x2="${x0}" y1="${fr.Y(m.top)}" y2="${fr.Y(m.toe)}" stroke="var(--wall)" stroke-width="1.5"/>` + lbl(6, PH - 6, 'ב.פ', 'var(--bin)', 'start') + lbl(W - 4, PH - 6, 'ב.ח', 'var(--bout)', 'end');
+  return fig('ברזל נדרש מול מסופק', m.sec.type === 'pile' ? 'סמ״ר לצד כלונס' : 'סמ״ר/מ׳ לפן', W, s);
+}
+// tab 2: combined envelopes with the bar layout, bar list and export
+function tabLayout(j) {
+  const m = j.m, sol = j.sol, fr = frame(m);
+  return `${exportBar(j)}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
+  <div class="row">${section(m, fr, sol, 430)}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
+  ${tabList(j)}`;
+}
 function tabList(j) {
   const m = j.m, sol = j.sol, pile = m.sec.type === 'pile';
   const mark = b => `<span style="color:var(${b.face === 'out' ? '--bout' : '--bin'});font-weight:700">${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}</span>`;
   const rows = barList(j).map(b => `<tr><td>${mark(b)}</td><td class="n">${pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td class="n">${Lcm(b.L)}</td><td class="n">${el(b.bot)}</td><td class="n">${el(b.top)}</td><td class="txt">${esc(b.ref)}</td></tr>`).join('');
   const st = sol.stir.zones.map(z => `<tr><td class="n">Ø${z.d}@${cmS(z.sp)}</td><td class="n">${el(z.top)}</td><td class="n">${el(z.bot)}</td><td class="n">${Lcm(z.top - z.bot)}</td></tr>`).join('');
   const ck = j.checks || {};
-  return `${exportBar(j)}<div class="grid2"><div class="panel"><div class="phead"><h2>רשימת ברזל</h2><button type="button" data-copy="revit">העתק נתונים ל-Revit</button></div><p class="hint" style="margin:0 0 8px">אורכים בס״מ. ב.ח = ברזל חוץ (פונה לאדמה), ב.פ = ברזל פנים (פונה לפנים המגרש). הכול בפסיעות. ראשי @20: תוספת @20 באותה שורה בין מוטות הראשי (ציפוף ל-@10). ראשי @15: תוספת רק בשכבה שנייה (ש.2), @10/15/20.</p>
+  return `<div><div class="panel"><div class="phead"><h2>רשימת ברזל</h2><button type="button" data-copy="revit">העתק נתונים ל-Revit</button></div><p class="hint" style="margin:0 0 8px">אורכים בס״מ. ב.ח = ברזל חוץ (פונה לאדמה), ב.פ = ברזל פנים (פונה לפנים המגרש). הכול בפסיעות. ראשי @20: תוספת @20 באותה שורה בין מוטות הראשי (ציפוף ל-@10). ראשי @15: תוספת רק בשכבה שנייה (ש.2), @10/15/20.</p>
     <div class="tscroll"><table><thead><tr><th>סימון</th><th class="n">מוט</th><th class="n">L</th><th class="n">ממפלס</th><th class="n">עד</th><th>מיקום באתר</th></tr></thead><tbody>${rows}</tbody></table></div>
     <h3 style="margin:14px 0 4px">${pile ? 'ספירלה' : 'חישוקים וקלמרות'}</h3><div class="tscroll"><table><thead><tr><th class="n">חישוק</th><th class="n">ממפלס</th><th class="n">עד</th><th class="n">אורך</th></tr></thead><tbody>${st}</tbody></table></div></div>
-    <div class="panel"><h2 style="margin-bottom:8px">צ׳ק-ליסט לאישור מהנדס</h2>${CHECKS.map(([k, f]) => `<label class="chk"><input type="checkbox" data-chk="${k}" ${ck[k] ? 'checked' : ''}> ${esc(f(m))}</label>`).join('')}</div></div>`;
+    </div>`;
 }
 function revitJSON(j) { const m = j.m, sol = j.sol, pile = m.sec.type === 'pile'; return JSON.stringify({ section: j.title, wallap: j.rep.runId, wall: pile ? { type: 'pile', D: m.sec.D, spacing: m.sec.s } : { type: 'diaphragm', thickness: m.sec.h }, cover: m.sec.cover, top: m.top, toe: m.toe, bars: barList(j).map(b => ({ face: b.face === 'out' ? 'exterior' : 'interior', layer: b.layer, role: b.main ? 'main' : 'additional', reference: b.ref, dia: b.d, count: pile ? b.n : null, spacing: pile ? null : b.sp, length: b.L, from: +b.bot.toFixed(2), to: +b.top.toFixed(2) })), stirrups: sol.stir.zones.map(z => ({ dia: z.d, spacing: z.sp, from: z.bot, to: z.top })) }, null, 1); }
 // settings: section, materials, factors, office rules
@@ -1526,7 +1650,7 @@ function tabSet(j) {
     <label>עומס זמני q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>${n('gWallap', m.gWallap, 'מקדם לתוצאות WALLAP (M ו-V)')}
     <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-setc="s1.on" ${m.s1.on ? 'checked' : ''}> לבדוק גם את מצב החפירה הסופית עם העוגנים (Ka)</label>
     <h3>כללי פריסה משרדיים</h3>${pile ? '' : sel('sec.spMain', sc.spMain, 'פסיעת ברזל ראשי', [['auto', 'אוטומטי (20 או 15)'], ['0.2', '@20'], ['0.15', '@15']])}
-    <label>אורכי ראשי (מ׳)<input type="text" data-sett="sec.stdMain" value="${esc(sc.stdMain)}"></label><label>אורכי חיזוק (מ׳)<input type="text" data-sett="sec.stdAdd" value="${esc(sc.stdAdd)}"></label>
+    ${n('sec.Lmin', sc.Lmin, 'אורך מוט מזערי (מ׳)', 1)}${n('sec.Lmax', sc.Lmax, 'אורך מוט מרבי (מ׳)', 1)}
     ${n('sec.lbF', sc.lbF, 'Lb בקטרים (חפייה = 2Lb)', 5)}${n('sec.ancClear', sc.ancClear, 'חפייה מבית עוגן ± (מ׳)', 0.1)}${n('sec.noSteel', sc.noSteel, 'ללא ברזל בתחתית (מ׳)')}${n('sec.starter', sc.starter, 'קוץ עליון (מ׳)')}
     ${pile ? '' : n('sec.legs', sc.legs, 'רגלי גזירה למטר קיר', 1)}${n('sec.stTop', sc.stTop, 'ציפוף עליון (מ׳)', 0.5)}${n('sec.stTopSp', sc.stTopSp, 'פסיעה בציפוף (מ׳)', 0.025)}
     ${pile ? n('sec.rhoPile', +(sc.rhoPile * 100).toFixed(3), 'ρ מינ׳ כלונס (%)', 0.05, 'data-pct="1"') : n('sec.rhoPanel', +(sc.rhoPanel * 100).toFixed(3), 'ρ מינ׳ סלארי (%)', 0.05, 'data-pct="1"')}
@@ -1538,11 +1662,11 @@ function tabSet(j) {
 function render() {
   saveUI();
   $('#units').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)));
-  const done = { 1: S.reports.length > 0, 2: nAssigned() > 0 || (!S.drawings.length && S.reports.length > 0), 3: S.jobs.length && S.jobs.every(j => j.approved), 4: false };
-  const can = n => n === 1 || (n === 2 && done[1]) || (n === 3 && done[1] && done[2]) || (n === 4 && done[3]);
-  $('#steps').innerHTML = [['1', 'קבצים'], ['2', 'שיוך דוחות לחתכים'], ['3', 'בדיקת התאמה'], ['4', 'חישוב ותוצרים']].map(([n, t]) => `<button type="button" data-go="${n}" ${S.step == n ? 'aria-current="step"' : ''} class="${done[n] ? 'done' : ''}" ${can(+n) ? '' : 'disabled'}><b>שלב ${n}${done[n] ? ' ✓' : ''}</b><span>${t}</span></button>`).join('');
+  const done = { 1: S.reports.length > 0, 2: S.reports.length > 0 && S.step > 2, 3: nAssigned() > 0 && S.step > 3, 4: S.jobs.length && S.jobs.every(j => j.approved), 5: false };
+  const can = n => n === 1 || (n <= 3 && done[1]) || (n === 4 && done[1] && nAssigned() > 0) || (n === 5 && done[4]);
+  $('#steps').innerHTML = [['1', 'קבצים'], ['2', 'דוחות WALLAP'], ['3', 'שיוך חתכים לדוחות'], ['4', 'בדיקת התאמה'], ['5', 'חישוב ותוצרים']].map(([n, t]) => `<button type="button" data-go="${n}" ${S.step == n ? 'aria-current="step"' : ''} class="${done[n] ? 'done' : ''}" ${can(+n) ? '' : 'disabled'}><b>שלב ${n}${done[n] ? ' ✓' : ''}</b><span>${t}</span></button>`).join('');
   $('#msg').innerHTML = S.msg;
-  $('#app').innerHTML = `<div class="sheet">${[0, stepFiles, stepAssign, stepCheck, stepResults][S.step]()}</div>`;
+  $('#app').innerHTML = `<div class="sheet">${[0, stepFiles, stepReader, stepAssign, stepCheck, stepResults][S.step]()}</div>`;
   hookReader();
 }
 function setPath(o, k, v) { const p = k.split('.'); let t = o; while (p.length > 1) t = t[p.shift()]; t[p[0]] = v; }
@@ -1553,11 +1677,11 @@ app.addEventListener('click', ev => {
   const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
-  if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); delete S.assign[id]; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
-  if (t.dataset.rmd) { const id = t.dataset.rmd; S.seen?.delete(S.drawings.find(d => d.id === id)?.key); S.drawings = S.drawings.filter(d => d.id !== id); for (const k in S.assign) S.assign[k] = new Set([...S.assign[k]].filter(x => !x.startsWith(id + ':'))); S.jobs = S.jobs.filter(j => !j.sec || S.drawings.some(d => d.sections.includes(j.sec))); S.cur = 0; render(); return; }
+  if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
+  if (t.dataset.rmd) { const id = t.dataset.rmd; S.seen?.delete(S.drawings.find(d => d.id === id)?.key); S.drawings = S.drawings.filter(d => d.id !== id); for (const k in S.assign) if (k.startsWith(id + ':')) delete S.assign[k]; S.jobs = S.jobs.filter(j => !j.sec || S.drawings.some(d => d.sections.includes(j.sec))); S.cur = 0; render(); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
   if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v; resetJob(j); render(); return; }
-  if ('run' in t.dataset) { S.jobs.forEach(j => { j.approved = true; resetJob(j); }); S.step = 4; S.cur = 0; S.tab = 'sheet'; showMsg(''); render(); return; }
+  if ('run' in t.dataset) { S.jobs.forEach(j => { j.approved = true; resetJob(j); }); S.step = 5; S.cur = 0; S.tab = 'scheme'; showMsg(''); render(); return; }
   if (t.dataset.job) { S.cur = +t.dataset.job; render(); return; }
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
   if (t.dataset.copy) { const j = curJob(), txt = t.dataset.copy === 'revit' ? revitJSON(j) : j.tsv, lab = t.textContent; navigator.clipboard.writeText(txt).then(() => t.textContent = 'הועתק ✓', () => t.textContent = 'ההעתקה נחסמה').finally(() => setTimeout(() => t.textContent = lab, 1600)); return; }
@@ -1587,7 +1711,7 @@ function alertBox(title, items, undo) {
 app.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.file != null) { const f = [...t.files]; t.value = ''; if (f.length) openFiles(f); return; }
-  if (t.dataset.as) { const set = S.assign[t.dataset.as] = S.assign[t.dataset.as] || new Set(); t.checked ? set.add(t.value) : set.delete(t.value); render(); return; }
+  if (t.dataset.as) { S.assign[t.dataset.as] = t.value || null; render(); return; }
   if (t.dataset.slabs != null) { const j = S.jobs[+t.dataset.slabs]; j.slabs = listOf(t.value.replace(/\+/g, '')).sort((a, b) => b - a); resetJob(j); render(); return; }
   if (t.dataset.wk) { const j = curJob(); keepOver(j, 'sec.wkLim', +t.dataset.wk); resetJob(j); render(); return; }
   if ('crackon' in t.dataset) { const j = curJob(); keepOver(j, 'sec.crackOn', t.checked); resetJob(j); render(); return; }
@@ -1597,7 +1721,7 @@ app.addEventListener('change', ev => {
   if (t.dataset.set) { const j = curJob(); let v = t.tagName === 'SELECT' && isNaN(+t.value) ? t.value : parseFloat(t.value); if (typeof v === 'number' && isNaN(v)) return;
     if (t.dataset.u) v /= U().f; if (t.dataset.pct) v /= 100; if (t.dataset.tcm) v *= GW * 10; keepOver(j, t.dataset.set, v); resetJob(j); render(); }
 });
-function go(n) { if (n === 3) makeJobs(); S.step = n; render(); scrollTo({ top: 0 }); }
+function go(n) { if (n === 4) makeJobs(); S.step = n; render(); scrollTo({ top: 0 }); }
 $('#steps').addEventListener('click', ev => { const b = ev.target.closest('[data-go]'); if (b && !b.disabled) go(+b.dataset.go); });
 $('#units').addEventListener('click', ev => { const b = ev.target.closest('[data-u]'); if (b) { S.unit = b.dataset.u; render(); } });
 if (DEMO.reports.length) $('#demo').addEventListener('click', loadDemo); else $('#demo').hidden = true;
