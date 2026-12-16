@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl" data-theme="dark">
+<html lang="he" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 09:33 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 09:45 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -150,7 +150,7 @@ svg .ck{cursor:pointer}svg .ck rect{fill:var(--surface);stroke:var(--ink-2)}svg 
 <style id="pro">
 /* ===== Dipun Design · professional theme (presentation only) ===== */
 :root{
---bg:light-dark(#f4f5f6,#0b0d0e);--surface:light-dark(#ffffff,#111416);--surface-2:light-dark(#f0f2f3,#171b1e);--surface-3:light-dark(#e8ebed,#1d2226);
+--bg:light-dark(#ffffff,#0b0d0e);--surface:light-dark(#ffffff,#111416);--surface-2:light-dark(#f0f2f3,#171b1e);--surface-3:light-dark(#e8ebed,#1d2226);
 --ink:light-dark(#111518,#e4e7e9);--ink-2:light-dark(#3f484e,#a9b1b7);--muted:light-dark(#6b757c,#737c83);
 --line:light-dark(#dde1e4,#22282c);--line-2:light-dark(#c9cfd3,#2e353a);--grid:light-dark(#e9ecee,#1c2125);
 --accent:light-dark(#1f5fbf,#4d8ef7);--accent-ink:#fff;--accent-soft:light-dark(#e6eefb,#13233a);
@@ -1160,30 +1160,39 @@ function readSection(tk, title) {
 }
 // Future slabs are drawn as grey bands on the excavation side without a level text. Find them on the rendered page.
 // px(x, y) -> [r, g, b] in page units (1 px = 1 pt, same frame as the text tokens)
-function detectSlabs(sec, px) {
+function detectSlabs(sec, px, k = 1) {   // k = samples per pt (the picture may be rendered finer than 1 px per pt)
+  const st = 1 / k;
   const lab = sec.labels; if (lab.length < 2) return [];
   const lum = (x, y) => { const p = px(x, y); return p ? (p[0] + p[1] + p[2]) / 3 : 255; };
   // 1. the level line under each label (the triangle sits on it): darkest row in the 45 pt below the text
   const pts = [];
-  for (const l of lab) { let best = null; for (let y = Math.round(l.y); y < l.y + 45; y++) { let n = 0; for (let x = Math.round(l.x - 5); x < l.x + 35; x++) if (lum(x, y) < 100) n++; if (n >= 12 && (!best || n > best.n)) best = { y, n }; } if (best) pts.push({ y: best.y, v: l.v }); }
+  for (const l of lab) { let best = null; for (let y = Math.round(l.y); y < l.y + 45; y += st) { let n = 0; for (let x = Math.round(l.x - 5); x < l.x + 35; x += st) if (lum(x, y) < 100) n++; if (n >= 12 * k && (!best || n > best.n)) best = { y, n }; } if (best) pts.push({ y: best.y, v: l.v }); }
   let a = sec.icpt, b = sec.scale, off = 0;
-  if (pts.length >= 2) { const n = pts.length, sy = pts.reduce((s, p) => s + p.y, 0), sv = pts.reduce((s, p) => s + p.v, 0), syy = pts.reduce((s, p) => s + p.y * p.y, 0), syv = pts.reduce((s, p) => s + p.y * p.v, 0); b = (n * syv - sy * sv) / (n * syy - sy * sy); a = (sv - b * sy) / n; }
+  // the scale comes from the text fit (many labels, exact); the level lines only fix the offset (median, robust to a wrong line)
+  if (pts.length >= 1) { const r = pts.map(p => p.v - b * p.y).sort((p, q) => p - q); a = r[Math.floor(r.length / 2)]; }
   else off = 22;
   const elev = y => a + b * (y - off);
   // 2. grey rows to the left of the level labels (the excavation side)
   const xL = Math.min(...lab.map(l => l.x)), xB = Math.round(xL - 15), xA = Math.round(Math.max(sec.x0 > -1e8 ? sec.x0 : 0, xL - 260));
   const yT = Math.round((sec.top + 1 - a) / b + off), yB = Math.round((sec.toe - a) / b + off);
   const bands = [];
-  for (let y = Math.min(yT, yB); y <= Math.max(yT, yB); y++) {
+  for (let y = Math.min(yT, yB); y <= Math.max(yT, yB); y += st) {
     // longest run of slab-grey pixels in the row (bars and text crossing it break the run by a few px only)
     let best = 0, cur = 0, gap = 0;
-    for (let x = xA; x < xB; x++) { const p = px(x, y); const g = p ? (p[0] + p[1] + p[2]) / 3 : 255, sat = p ? Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) : 0;
-      if (g > 150 && g < 243 && sat < 12) { cur++; gap = 0; } else if (++gap > 3) cur = 0; if (cur > best) best = cur; }
-    if (best < 30) continue;
-    const L = bands[bands.length - 1]; if (L && y - L.b <= 2) { L.b = y; L.r = Math.max(L.r, best); } else bands.push({ a: y, b: y, r: best });
+    for (let x = xA; x < xB; x += st) { const p = px(x, y); const g = p ? (p[0] + p[1] + p[2]) / 3 : 255, sat = p ? Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) : 0;
+      if (g > 150 && g < 243 && sat < 12) { cur++; gap = 0; } else if (++gap > 3 * k) cur = 0; if (cur > best) best = cur; }
+    if (best < 30 * k) continue;
+    const L = bands[bands.length - 1]; if (L && y - L.b <= 2 + 1e-9) { L.b = y; L.r = Math.max(L.r, best); } else bands.push({ a: y, b: y, r: best });
   }
   return bands.filter(q => q.b - q.a >= 3 && q.b - q.a <= 22).map(q => Math.round(elev(q.a) * 20) / 20)
     .filter(v => v <= sec.top + 0.05 && v > sec.toe + 0.5).filter((v, i, arr) => arr.indexOf(v) === i).sort((p, q) => q - p);
+}
+// the part of the sheet detectSlabs looks at, in page units, so only that part needs rendering (finely)
+function slabRegion(sec) {
+  const lab = sec.labels; if (lab.length < 2) return null;
+  const xL = Math.min(...lab.map(l => l.x)), xMax = Math.max(...lab.map(l => l.x)) + 40, xA = Math.max(sec.x0 > -1e8 ? sec.x0 : 0, xL - 260) - 4;
+  const yOf = v => (v - sec.icpt) / sec.scale, ys = [yOf(sec.top + 1), yOf(sec.toe), ...lab.map(l => l.y)];
+  return { x: xA, y: Math.min(...ys) - 40, w: xMax - xA, h: Math.max(...ys) - Math.min(...ys) + 120 };
 }
 
 </script>
@@ -1216,7 +1225,9 @@ async function pdfTokens(lib, data) {
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent();
     for (const it of tc.items) { const str = it.str || ''; if (!str.trim()) continue; const cw = (it.width || str.length * 5) / str.length; let i = 0;
-      for (const w of str.split(/(\s+)/)) { if (w.trim()) out.push({ s: w, x: it.transform[4] + i * cw, y: off + vp.height - it.transform[5] }); i += w.length; } }
+      // page coordinates as rendered (viewport): handles a page origin that is not at 0,0 and rotated pages, so the text
+      // lines up with the rendered picture used to find the slabs
+      for (const w of str.split(/(\s+)/)) { if (w.trim()) { const [vx, vy] = vp.convertToViewportPoint(it.transform[4] + i * cw, it.transform[5]); out.push({ s: w, x: vx, y: off + vy }); } i += w.length; } }
     off += vp.height + 200;
   }
   return out;
@@ -1225,16 +1236,23 @@ async function pdfTokens(lib, data) {
 async function findSlabs(lib, data, d) {
   try {
     const doc = await lib.getDocument({ data, verbosity: 0 }).promise, pages = []; let off = 0;
-    for (let p = 1; p <= doc.numPages; p++) {
-      const page = await doc.getPage(p), vp = page.getViewport({ scale: 1 });
-      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-      const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      pages.push({ off, w: c.width, h: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data }); off += vp.height + 200;
+    for (let p = 1; p <= doc.numPages; p++) { const page = await doc.getPage(p), vp = page.getViewport({ scale: 1 }); pages.push({ page, off, h: vp.height }); off += vp.height + 200; }
+    // each section: render only its slab strip, 3 px per pt (≈ 1 cm at 1:100), small enough for phones
+    const K = 3;
+    for (const sec of d.sections) {
+      const R = slabRegion(sec); if (!R) { sec.slabs = []; continue; }
+      const P = pages.find(q => R.y + R.h / 2 >= q.off && R.y + R.h / 2 < q.off + q.h + 200); if (!P) { sec.slabs = []; continue; }
+      const ry = R.y - P.off, W = Math.ceil(R.w * K), H = Math.ceil(R.h * K);
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      const vp = P.page.getViewport({ scale: K, offsetX: -R.x * K, offsetY: -ry * K });
+      await P.page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const img = ctx.getImageData(0, 0, W, H).data;
+      const px = (x, y) => { const X = Math.round((x - R.x) * K), Y = Math.round((y - P.off - ry) * K); if (X < 0 || Y < 0 || X >= W || Y >= H) return null; const k = (Y * W + X) * 4; return [img[k], img[k + 1], img[k + 2]]; };
+      sec.slabs = detectSlabs(sec, px, K);
+      c.width = c.height = 0;
     }
-    const px = (x, y) => { x = Math.round(x); y = Math.round(y); const P = pages.find(q => y >= q.off && y < q.off + q.h); if (!P || x < 0 || x >= P.w) return null; const k = ((y - P.off) * P.w + x) * 4; return [P.data[k], P.data[k + 1], P.data[k + 2]]; };
-    for (const sec of d.sections) sec.slabs = detectSlabs(sec, px);
-  } catch (e) { /* the levels from the text still work without the slabs */ }
+  } catch (e) { d.slabErr = String(e && e.message || e); console.warn('slab detection failed', e); }
 }
 function addReport(text, name, bytes) {
   const R = parseWallap(text.replace(/\f/g, '\n\f\n'));
@@ -1313,8 +1331,9 @@ function makeJobs() {
       if (old.has(id)) { jobs.push(old.get(id)); continue; }
       const sec = k ? secByKey(k) : null;
       const pick = {}; for (const key of ['top', 'gl', 'exc', 'toe', 'anch']) pick[key] = sec ? 'd' : 'w';
-      let slabs = sec && sec.slabs && sec.slabs.length ? sec.slabs.slice() : r.m0.s2.slabs.map(s => s.y), demoSlabs = false;
-      const slabFrom = sec && sec.slabs && sec.slabs.length ? 'drawing' : slabs.length ? 'wallap' : 'none';
+      // supports default to the slabs of the chosen section on the drawing; WALLAP props only when there is no drawing
+      let slabs = sec ? (sec.slabs || []).slice() : r.m0.s2.slabs.map(s => s.y), demoSlabs = false;
+      const slabFrom = sec ? (slabs.length ? 'drawing' : 'none') : slabs.length ? 'wallap' : 'none';
       if (!slabs.length && S.demo) { const top = sec ? sec.top : r.m0.top, b = sec?.exc ?? r.m0.exc; const n = Math.max(1, Math.round((top - 0.3 - b) / 3.2)); slabs = Array.from({ length: n }, (_, i) => +(top - 0.3 - i * (top - 0.3 - b) / n).toFixed(2)); slabs.push(+(b + 1.0).toFixed(2)); demoSlabs = true; }
       jobs.push({ id, rep: r, sec, title: sec ? sec.title : r.runId, pick, slabs, slabFrom, demoSlabs, approved: false, m: null, sol: null, mt: sec ? match(sec, r.m0) : null });
     }
@@ -1422,12 +1441,14 @@ function section(m, fr, sol, W = 420, opt = {}) {
   if (m.wt > m.toe && m.wt < m.gl) s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="5 3"/><path d="M${W - 30} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>`;
   for (const sl of m.s2.slabs) s += `<rect x="${xw0 * 0.05}" y="${Y(sl.y)}" width="${xw0 * 0.95}" height="${Math.max(3, 0.3 * k)}" fill="${sl.on ? 'var(--grid)' : 'none'}" stroke="var(--line)" ${sl.on ? '' : 'stroke-dasharray="3 2"'}/>`;
   s += `<rect x="${xw0}" y="${Y(m.top)}" width="${tw}" height="${Y(m.toe) - Y(m.top)}" fill="${pile ? 'var(--surface-2)' : 'color-mix(in srgb,var(--water) 28%,var(--surface))'}" stroke="var(--wall)" stroke-width="1.4"/>`;
-  for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, lx = xw1 + Ln * 0.58, ly = Y(a.y) + Ln * 0.58 * Math.sin(r) - 6, ya = Y(a.y), R0 = 34;
+  for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, ya = Y(a.y), R0 = 30;
     s += `<line x1="${xw1}" y1="${ya}" x2="${xw1 + Ln * Math.cos(r)}" y2="${ya + Ln * Math.sin(r)}" stroke="var(--anchor)" stroke-width="2"/>`;
     // angle between the horizontal and the anchor, as on the drawings
-    s += `<line x1="${xw1}" x2="${xw1 + R0 + 8}" y1="${ya}" y2="${ya}" stroke="var(--ink-2)" stroke-width=".8"/><path d="M${xw1 + R0} ${ya}A${R0} ${R0} 0 0 1 ${xw1 + R0 * Math.cos(r)} ${ya + R0 * Math.sin(r)}" fill="none" stroke="var(--ink-2)" stroke-width=".8"/>` + lbl(xw1 + R0 + 4, ya + R0 * Math.sin(r / 2) + 4, `${a.incl}°`, 'var(--ink)', 'start');
-    s += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="var(--anchor)" text-anchor="middle" font-size="12" font-weight="700" paint-order="stroke" stroke="var(--surface)" stroke-width="3" transform="rotate(${a.incl} ${lx.toFixed(1)} ${ly.toFixed(1)})">${esc(ancText(m, a))}${m.anchorMismatch ? ' <tspan fill="var(--crit)">⚠</tspan>' : ''}</text>`; }
-  if (m.anchorMismatch) s += lbl(W - 4, Y(m.top) + 14, `⚠ ${m.anchorMismatch.w} עוגנים ב-WALLAP, ${m.anchorMismatch.d} בתכנית`, 'var(--crit)', 'end');
+    s += `<line x1="${xw1}" x2="${xw1 + R0 + 8}" y1="${ya}" y2="${ya}" stroke="var(--ink-2)" stroke-width=".8"/><path d="M${xw1 + R0} ${ya}A${R0} ${R0} 0 0 1 ${xw1 + R0 * Math.cos(r)} ${ya + R0 * Math.sin(r)}" fill="none" stroke="var(--ink-2)" stroke-width=".8"/>` + lbl(xw1 + R0 + 10, ya - 3, `${a.incl}°`, 'var(--ink)', 'start');
+    // the force under the anchor line, past the angle mark: angle above the horizontal, force below the anchor, never on top of each other
+    const d0 = R0 + 12, fx = xw1 + d0 * Math.cos(r) - 12 * Math.sin(r), fy = ya + d0 * Math.sin(r) + 13 * Math.cos(r);
+    s += `<text x="${fx.toFixed(1)}" y="${fy.toFixed(1)}" fill="var(--anchor)" text-anchor="start" font-size="12" font-weight="700" paint-order="stroke" stroke="var(--surface)" stroke-width="3" transform="rotate(${a.incl} ${fx.toFixed(1)} ${fy.toFixed(1)})">${esc(ancText(m, a))}${m.anchorMismatch ? ' <tspan fill="var(--crit)">⚠</tspan>' : ''}</text>`; }
+  if (m.anchorMismatch) s += lbl(W - 4, Y(m.top) - 8, `⚠ ${m.anchorMismatch.w} עוגנים ב-WALLAP, ${m.anchorMismatch.d} בתכנית`, 'var(--crit)', 'end');
   for (const [y, c] of [[m.top, 'var(--ink)'], [m.exc, 'var(--envl)'], [m.toe, 'var(--ink)'], ...m.anchors.map(a => [a.y, 'var(--ink-2)'])]) s += `<path d="M${xw0 - 24} ${Y(y) - 7}h11l-5.5 7z" fill="${c}"/>` + lbl(xw0 - 28, Y(y) - 1, el(y), c, 'end');
   const xs = xw1 + 10;
   if (!bars) { s += wallMark(m, fr, xw0, xw1, W); return fig('חתך וסכמה', `${wallName(m)} · ללא פריסת ברזל`, W, s); }
@@ -1577,7 +1598,7 @@ function stepCheck() {
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
       <div class="tscroll"><table><thead><tr><th>סעיף</th><th class="n">WALLAP</th><th class="n">תכנית</th><th class="n">הפרש</th><th>מצב</th><th>הערה</th><th>לחישוב</th></tr></thead><tbody>${body}</tbody></table></div>
       <h3 style="margin:14px 0 6px">תקרות עתידיות (סמכים במצב הסופי)</h3>
-      <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.slabFrom === 'drawing' && j.rep.m0.props.length ? `<span class="hint" style="width:100%">ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
+      <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : j.sec ? `לא זוהו תקרות בחתך ${esc(j.title)} בתכנית. הזינו את מפלסי התקרות לפי החתך, מופרדים בפסיק.` : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.sec && j.rep.m0.props.length ? `<span class="hint" style="width:100%">לעיון בלבד, ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
       ${j.slabs.length ? '' : '<p class="msg crit" style="margin-top:8px">לא הוגדרו תקרות. בלי תקרות המצב הסופי לא יחושב, והתכן יהיה לפי WALLAP בלבד.</p>'}
       ${j.mt && j.mt.cat === 'none' ? `<div class="msg crit" style="margin-top:10px"><b>אין התאמה בין הדוח לחתך.</b> ${esc(j.mt.why.join('; '))}. ייתכן שהועלה דוח של חתך אחר.</div>` : ''}
       ${needsAck(j, rows) ? `<label class="chk ack ${j.ack ? 'on' : ''}"><input type="checkbox" data-ack="${ji}" ${j.ack ? 'checked' : ''}> <b>ידוע לי שאין התאמה בין דוח ה-WALLAP לחתך ${esc(j.title)}${rows.find(r => r.cnt) ? ' (מספר העוגנים שונה)' : ''}.</b> החישוב ימשיך לפי WALLAP, והשרטוט יסומן ⚠.</label>` : ''}
