@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 15:09 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 15:17 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1099,34 +1099,72 @@ function stirrups(m, rows, g, L) {
 const LEVEL_RE = /^\(?([+-]\d{1,3}\.\d{2})\)?$/;
 // EX_1, EX_2*, 1-1, 2*-2*, A-A; both sides of N-N must agree, so lot numbers such as 901-904 are not titles
 const TITLE_RE = /^(?:[A-Z]{1,4}[_-]\d{1,3}\**|(\d{1,3})(\**)-\1\2|([A-Z])(\**)-\3\4)$/;
+const NUM_RE = /^~?(\d{1,3}\.\d{2})$/;
+// all level labels of a token list: "+12.50", "(+12.50)", "~ +18.87", "1.20 +" (sign after the number in Hebrew lines),
+// with what the words on the same line say about them
+function levelsOf(tk) {
+  const out = [];
+  for (const q of tk) {
+    let v = null, par = false; const m = q.s.match(LEVEL_RE);
+    if (m) { v = +m[1]; par = /^\(/.test(q.s); }
+    else { const n = q.s.match(NUM_RE); if (n) { const sg = tk.find(p => (p.s === '+' || p.s === '-' || p.s === '±') && Math.abs(p.y - q.y) < 3 && ((p.x > q.x && p.x - q.x < 28) || (p.x < q.x && q.x - p.x < 16))); if (sg) v = (sg.s === '-' ? -1 : 1) * +n[1]; } }
+    if (v == null) continue;
+    const words = tk.filter(p => Math.abs(p.y - q.y) < 3 && Math.abs(p.x - q.x) < 200 && /[֐-׿]/.test(p.s)).map(p => p.s).join(' ');
+    const near = tk.filter(p => Math.abs(p.y - q.y) < 12 && Math.abs(p.x - q.x) < 120 && /[\u0590-\u05FF]/.test(p.s)).map(p => p.s).join(' ');
+    const kind = /כלוב/.test(near) && !/חפירה|תהום/.test(words) ? 'cage' : !/חפירה|תהום/.test(words) && tk.some(p => Math.abs(p.y - q.y) < 40 && Math.abs(p.x - q.x) < 120 && (/ברזל/.test(p.s) || /^\d{1,2}@\d{2}$/.test(p.s))) ? 'bar' : /חפירה/.test(words) ? 'exc' : /תהום/.test(words) ? 'wt' : /כלוב/.test(words) ? 'cage' : /תחתית|ביסוס/.test(words) && /קיר|סלארי|כלונס|דיפון/.test(words) ? 'toe' : /ראש/.test(words) && /קיר|סלארי|כלונס|דיפון/.test(words) ? 'top' : null;
+    out.push({ v, y: q.y, x: q.x, par, kind });
+  }
+  // one label per place
+  return out.filter((l, i) => out.findIndex(o => Math.abs(o.y - l.y) < 2 && Math.abs(o.x - l.x) < 2 && o.v === l.v) === i);
+}
 function isDrawingText(tokens) {
-  const lv = tokens.filter(t => LEVEL_RE.test(t.s)).length, ti = tokens.filter(t => TITLE_RE.test(t.s)).length;
+  const lv = levelsOf(tokens).length, ti = tokens.filter(t => TITLE_RE.test(t.s)).length;
   return lv >= 6 && ti >= 1;
 }
 function readDrawing(tokens, name) {
-  const titles = tokens.filter(t => TITLE_RE.test(t.s));
-  // a title belongs to a drawing row; rows by y
-  titles.sort((a, b) => a.y - b.y);
+  const titles = tokens.filter(t => TITLE_RE.test(t.s)).sort((a, b) => a.y - b.y);
+  // titles of one row of sections can sit at quite different heights: a new row only after a clear vertical gap
   const rows = [];
-  // titles of one row of sections can sit at quite different heights (each under its own section): a new row only
-  // after a clear vertical gap
-  for (const t of titles) { const r = rows[rows.length - 1]; if (r && t.y - r.yMax < 400) { r.t.push(t); r.yMax = t.y; } else rows.push({ y: t.y, yMin: t.y, yMax: t.y, t: [t] }); }
-  const sections = [], rejected = [];
-  rows.forEach((row, ri) => {
-    const yTop = ri ? rows[ri - 1].yMax + 40 : -1e9;
-    const ts = row.t.sort((a, b) => a.x - b.x);
-    ts.forEach((t, i) => {
-      const x0 = i ? (ts[i - 1].x + t.x) / 2 : -1e9, x1 = i < ts.length - 1 ? (t.x + ts[i + 1].x) / 2 : 1e9;
-      const yBot = Math.max(t.y, row.t.reduce((a, q) => a + q.y, 0) / row.t.length) + 20, tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
-      const sec = readSection(tk, t.s);
-      if (sec) { sec.x0 = x0; sec.yTop = yTop; sections.push(sec); } else rejected.push(t.s);
-    });
-  });
-  return { name, sections, rejected };
+  for (const t of titles) { const r = rows[rows.length - 1]; if (r && t.y - r.yMax < 400) { r.t.push(t); r.yMax = t.y; } else rows.push({ yMin: t.y, yMax: t.y, t: [t] }); }
+  // sheets differ: the title above or below its section, centred or at its left corner (Revit). Read every way and
+  // keep the layout that finds the most sections and level labels on a true scale.
+  const bandsFor = v => rows.map((r, i) => rows.length === 1 ? [-1e9, 1e9] : v === 'below'
+    ? [i ? rows[i - 1].yMax + 40 : -1e9, r.yMax + 20]
+    : [r.yMin - 20, i < rows.length - 1 ? rows[i + 1].yMin - 40 : 1e9]);
+  const xsFor = (ts, i, h) => { const p = ts[i - 1], n = ts[i + 1], t = ts[i];
+    if (h === 'mid') return [p ? (p.x + t.x) / 2 : -1e9, n ? (t.x + n.x) / 2 : 1e9];
+    if (h === 'left') return [p ? t.x - 0.12 * (t.x - p.x) : -1e9, n ? n.x - 0.12 * (n.x - t.x) : 1e9];
+    return [p ? p.x + 0.12 * (t.x - p.x) : -1e9, n ? t.x + 0.12 * (n.x - t.x) : 1e9]; };
+  let best = null;
+  for (const v of rows.length === 1 ? ['one'] : ['below', 'above']) for (const h of ['mid', 'left', 'right']) {
+    const bands = bandsFor(v), sections = [], rejected = [];
+    rows.forEach((row, ri) => { const [yTop, yBot] = bands[ri], ts = row.t.slice().sort((a, b) => a.x - b.x);
+      ts.forEach((t, i) => { const [x0, x1] = xsFor(ts, i, h), tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
+        const sec = readSection(tk, t.s); if (sec) { sec.x0 = x0; sec.x1 = x1; sec.yTop = yTop; sec.yBot = yBot; sections.push(sec); } else rejected.push(t.s); }); });
+    const score = sections.length * 1000 + sections.reduce((a, s) => a + s.labels.length, 0) - sections.reduce((a, s) => a + (s.offScale || 0), 0) * 3;
+    if (!best || score > best.score) best = { score, sections, rejected, layout: v + '/' + h };
+  }
+  const secs = best ? best.sections : [];
+  // floor tags (-2, -3, -4 … in a column, as Revit sheets mark the basement floors): each floor's slab is the level
+  // written just below its tag; a section without that label borrows the value written for the same floor elsewhere
+  const tagsOf = sec => { const T = tokens.filter(q => /^-\d{1,2}$/.test(q.s) && q.x >= sec.x0 && q.x < sec.x1 && q.y > sec.yTop && q.y < sec.yBot);
+    const cols = []; for (const t of T) { const c = cols.find(c => Math.abs(c.x - t.x) < 6); if (c) c.t.push(t); else cols.push({ x: t.x, t: [t] }); }
+    const c = cols.filter(c => c.t.length >= 2).sort((p, q) => q.t.length - p.t.length)[0]; return c ? c.t : []; };
+  // candidates per floor: the levels written just below its tag. Slab levels repeat from section to section while
+  // rebar or anchor notes do not, so the value most sections agree on for a floor wins
+  const votes = {};
+  for (const sec of secs) { sec.floorTags = tagsOf(sec).map(t => ({ n: +t.s, e: sec.icpt + sec.scale * t.y }));
+    for (const f of sec.floorTags) { f.c = sec.labels.filter(l => !l.kind && !sec.anchors.some(a => Math.abs(a.y - l.v) < 0.01) && l.v <= f.e + 0.2 && l.v >= f.e - 1.3).map(l => l.v).filter((v, i, a) => a.indexOf(v) === i);
+      for (const v of f.c) votes[f.n + '|' + v] = (votes[f.n + '|' + v] || 0) + 1; } }
+  const score = (f, v) => (votes[f.n + '|' + v] || 0) * 10 - Math.abs(v - f.e + 0.45);
+  const allV = n => Object.keys(votes).filter(k => +k.split('|')[0] === n).map(k => +k.split('|')[1]);
+  for (const sec of secs) { sec.slabsText = sec.floorTags.map(f => { const c = [...new Set([...f.c, ...allV(f.n).filter(v => v <= f.e + 0.2 && v >= f.e - 1.3)])]; return c.sort((p, q) => score(f, q) + (f.c.includes(q) ? 5 : 0) - score(f, p) - (f.c.includes(p) ? 5 : 0))[0]; })
+    .filter(v => v != null).filter((v, i, a) => a.indexOf(v) === i).sort((p, q) => q - p); }
+  return { name, sections: secs, rejected: best ? best.rejected : [], layout: best && best.layout };
 }
 function readSection(tk, title) {
-  const lv = tk.filter(q => LEVEL_RE.test(q.s)).map(q => ({ v: +q.s.match(LEVEL_RE)[1], y: q.y, x: q.x, par: /^\(/.test(q.s) }));
-  if (lv.length < 3) return null;
+  const lv = levelsOf(tk);
+  if (lv.length < 2) return null;
   // vertical scale: the largest set of level labels that sit on one straight scale. Drawings often break the wall
   // (the lower part drawn shorter), and carry level notes of the rebar cage or of a neighbour: those fall outside.
   const all = lv.filter(l => !l.par);
@@ -1137,17 +1175,23 @@ function readSection(tk, title) {
       if (!best || sc > best.sc) best = { sc, set }; } };
   for (const ptm of [56.693, 28.346, 141.73, 14.173, 37.795, 70.866]) tryScale(-1 / ptm);   // 1:50, 1:100, 1:20, 1:200, 1:75, 1:40
   if (all.length >= 3) tryScale(fitSet(all).b);
-  const main = best ? best.set : [];
-  if (main.length < 3) return null;
+  let main = best ? best.set : [];
+  if (main.length === 2 || (main.length < 3 && all.length === 2)) { const two = all.length === 2 ? all : main, ptm = Math.abs(two[0].y - two[1].y) / Math.abs(two[0].v - two[1].v);
+    main = [56.693, 28.346, 141.73, 14.173, 37.795, 70.866].some(p => Math.abs(ptm / p - 1) < 0.02) ? two : []; }
+  if (main.length < 2) return null;
   const { b: slope, a: icpt } = fitSet(main);
   const elevAt = y => icpt + slope * y;
   // a real section has its level labels on one vertical scale: higher levels higher on the sheet, a sane drawing
   // scale, and every label sitting on the fitted line. Floor plans carry level tags too, but scattered, so they fail here.
-  if (main.length < 3 || !(slope < 0)) return null;
+  if (!(slope < 0)) return null;
   const ptm = 1 / Math.abs(slope), res = Math.max(...main.map(l => Math.abs(elevAt(l.y) - l.v)));
   if (ptm < 5 || ptm > 300 || res > 0.25 || Math.max(...main.map(l => l.v)) - Math.min(...main.map(l => l.v)) < 3) return null;
   // the toe may be drawn below a break, off the scale: take the lowest level written in the section
-  const top = Math.max(...main.map(l => l.v)), toe = Math.min(...all.map(l => l.v)), toeOff = toe < Math.min(...main.map(l => l.v)) - 0.01;
+  const named = k => lv.filter(l => l.kind === k).map(l => l.v);
+  const plain = all.filter(l => l.kind !== 'cage' && l.kind !== 'wt' && l.kind !== 'exc');
+  const top = named('top').length ? Math.max(...named('top')) : Math.max(...main.filter(l => l.kind !== 'wt').map(l => l.v));
+  const toe = named('toe').length ? Math.min(...named('toe')) : Math.min(...(plain.length ? plain : all).map(l => l.v)), toeOff = toe < Math.min(...main.map(l => l.v)) - 0.01;
+  const wtD = named('wt').length ? Math.max(...named('wt')) : null, cage = named('cage');
   // anchors: an angle mark (17°) near each anchor head; the anchor level is the nearest level label just above it
   const angles = tk.filter(q => /^\d{1,2}(\.\d)?°$/.test(q.s));
   const forces = [];
@@ -1167,13 +1211,16 @@ function readSection(tk, title) {
   else for (const a of anchors) { const f = forces.map((f, i) => ({ f, i, dz: a.y - elevAt(f.y) })).filter(o => o.dz > -0.3 && o.dz < 3.0 && !used.has(o.i)).sort((p, q) => p.dz - q.dz)[0]; if (f) { a.T = f.f.T; used.add(f.i); } }
   // excavation: lowest level label above the toe (more than 1 m above) and below the lowest anchor
   const lowA = anchors.length ? Math.min(...anchors.map(a => a.y)) : top;
-  const cand = main.filter(l => l.v < lowA - 0.3 && l.v > toe + 1.0).map(l => l.v).sort((a, b) => a - b);
-  const exc = cand.length ? cand[0] : null;
+  const cand = main.filter(l => l.kind !== 'cage' && l.kind !== 'wt' && l.v < lowA - 0.3 && l.v > toe + 1.0).map(l => l.v).sort((a, b) => a - b);
+  let exc = named('exc').length ? Math.min(...named('exc')) : cand.length ? cand[0] : null;
+  // a named excavation below every written level: the wall is drawn cut short, its toe is not on the sheet
+  let toeV = toe; if (exc != null && named('exc').includes(exc) && !named('toe').length && toe > exc - 0.5) toeV = null;
+  if (exc != null && (exc >= top - 0.5 || (toeV != null && exc <= toeV + 0.5))) exc = cand.find(v => v > toe + 0.5 && v < top - 0.5) ?? null;
   // rebar notes already on the drawing (for reference)
   const bars = tk.filter(q => /^\d{1,2}@\d{2}$/.test(q.s)).map(q => q.s);
   const lens = tk.filter(q => /^L=\d+$/.test(q.s)).map(q => q.s);
   const others = [...new Set(lv.filter(l => ![top, toe, exc, ...anchors.map(a => a.y)].some(v => v != null && Math.abs(v - l.v) < 0.005)).map(l => (l.par ? '(' : '') + (l.v >= 0 ? '+' : '') + l.v.toFixed(2) + (l.par ? ')' : '')))];
-  return { title, top, toe, toeOff, exc, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y })), slabs: [] };
+  return { offScale: all.length - main.length, title, top, toe: toeV, toeOff, exc, wt: wtD, cage, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y, kind: l.kind })), slabs: [] };
 }
 // Future slabs are drawn as grey bands on the excavation side without a level text. Find them on the rendered page.
 // px(x, y) -> [r, g, b] in page units (1 px = 1 pt, same frame as the text tokens)
@@ -1191,7 +1238,7 @@ function detectSlabs(sec, px, k = 1) {   // k = samples per pt (the picture may 
   const elev = y => a + b * (y - off);
   // 2. grey rows to the left of the level labels (the excavation side)
   const xL = Math.min(...lab.map(l => l.x)), xB = Math.round(xL - 15), xA = Math.round(Math.max(sec.x0 > -1e8 ? sec.x0 : 0, xL - 260));
-  const yT = Math.round((sec.top + 1 - a) / b + off), yB = Math.round((sec.toe - a) / b + off);
+  const lowV = sec.toe ?? Math.min(...lab.map(l => l.v)), yT = Math.round((sec.top + 1 - a) / b + off), yB = Math.round((lowV - a) / b + off);
   const bands = [];
   for (let y = Math.min(yT, yB); y <= Math.max(yT, yB); y += st) {
     // longest run of slab-grey pixels in the row (bars and text crossing it break the run by a few px only)
@@ -1202,13 +1249,13 @@ function detectSlabs(sec, px, k = 1) {   // k = samples per pt (the picture may 
     const L = bands[bands.length - 1]; if (L && y - L.b <= 2 + 1e-9) { L.b = y; L.r = Math.max(L.r, best); } else bands.push({ a: y, b: y, r: best });
   }
   return bands.filter(q => q.b - q.a >= 3 && q.b - q.a <= 22).map(q => Math.round(elev(q.a) * 20) / 20)
-    .filter(v => v <= sec.top + 0.05 && v > sec.toe + 0.5).filter((v, i, arr) => arr.indexOf(v) === i).sort((p, q) => q - p);
+    .filter(v => v <= sec.top + 0.05 && v > lowV + 0.5).filter((v, i, arr) => arr.indexOf(v) === i).sort((p, q) => q - p);
 }
 // the part of the sheet detectSlabs looks at, in page units, so only that part needs rendering (finely)
 function slabRegion(sec) {
   const lab = sec.labels; if (lab.length < 2) return null;
   const xL = Math.min(...lab.map(l => l.x)), xMax = Math.max(...lab.map(l => l.x)) + 40, xA = Math.max(sec.x0 > -1e8 ? sec.x0 : 0, xL - 260) - 4;
-  const yOf = v => (v - sec.icpt) / sec.scale, ys = [yOf(sec.top + 1), yOf(sec.toe), ...lab.map(l => l.y)];
+  const yOf = v => (v - sec.icpt) / sec.scale, ys = [yOf(sec.top + 1), yOf(sec.toe ?? Math.min(...lab.map(l => l.v))), ...lab.map(l => l.y)];
   return { x: xA, y: Math.min(...ys) - 40, w: xMax - xA, h: Math.max(...ys) - Math.min(...ys) + 120 };
 }
 
@@ -1257,6 +1304,7 @@ async function findSlabs(lib, data, d) {
     // each section: render only its slab strip, 3 px per pt (≈ 1 cm at 1:100), small enough for phones
     const K = 3;
     for (const sec of d.sections) {
+      if (sec.slabsText && sec.slabsText.length) { sec.slabs = sec.slabsText.slice(); sec.slabSrc = 'text'; continue; }   // floors written on the sheet
       const R = slabRegion(sec); if (!R) { sec.slabs = []; continue; }
       const P = pages.find(q => R.y + R.h / 2 >= q.off && R.y + R.h / 2 < q.off + q.h + 200); if (!P) { sec.slabs = []; continue; }
       const ry = R.y - P.off, W = Math.ceil(R.w * K), H = Math.ceil(R.h * K);
@@ -1266,7 +1314,8 @@ async function findSlabs(lib, data, d) {
       await P.page.render({ canvasContext: ctx, viewport: vp }).promise;
       const img = ctx.getImageData(0, 0, W, H).data;
       const px = (x, y) => { const X = Math.round((x - R.x) * K), Y = Math.round((y - P.off - ry) * K); if (X < 0 || Y < 0 || X >= W || Y >= H) return null; const k = (Y * W + X) * 4; return [img[k], img[k + 1], img[k + 2]]; };
-      sec.slabs = detectSlabs(sec, px, K);
+      // a band found in the picture takes the value written on the sheet when one sits within 10 cm
+      sec.slabs = detectSlabs(sec, px, K).map(v => { const l = sec.labels.filter(l => Math.abs(l.v - v) <= 0.1).sort((p, q) => Math.abs(p.v - v) - Math.abs(q.v - v))[0]; return l ? l.v : v; }).filter((v, i, a) => a.indexOf(v) === i);
       c.width = c.height = 0;
     }
   } catch (e) { d.slabErr = String(e && e.message || e); console.warn('slab detection failed', e); }
@@ -1310,7 +1359,7 @@ const secNo = s => { const m = String(s).match(/(\d+)-\1(?!\d)/) || String(s).ma
 // how close a report is to a section: levels of the wall and of the anchors
 // how well a WALLAP report fits a section: anchor count first, then the levels
 function match(sec, m0) {
-  const dTop = Math.abs(m0.top - sec.top), dExc = sec.exc == null ? 0.5 : Math.abs(m0.exc - sec.exc), dToe = Math.abs(m0.toe - sec.toe);
+  const dTop = Math.abs(m0.top - sec.top), dExc = sec.exc == null ? 0.5 : Math.abs(m0.exc - sec.exc), dToe = sec.toe == null ? 0 : Math.abs(m0.toe - sec.toe);
   const wa = m0.anchors.map(a => a.y).sort((p, q) => q - p), da = sec.anchors.map(a => a.y).sort((p, q) => q - p), same = wa.length === da.length;
   let dA = 0, maxA = 0; if (same) for (let i = 0; i < wa.length; i++) { const x = Math.abs(wa[i] - da[i]); dA += x; maxA = Math.max(maxA, x); }
   const score = dTop + dExc + 0.5 * dToe + 3 * Math.abs(wa.length - da.length) + (same && wa.length ? dA / wa.length : 0);
@@ -1347,7 +1396,7 @@ function makeJobs() {
       const id = r.id + '|' + (k || '-');
       if (old.has(id)) { jobs.push(old.get(id)); continue; }
       const sec = k ? secByKey(k) : null;
-      const pick = {}; for (const key of ['top', 'gl', 'exc', 'toe', 'anch']) pick[key] = sec ? 'd' : 'w';
+      const pick = {}; for (const key of ['top', 'gl', 'exc', 'toe', 'anch', 'wt']) pick[key] = sec ? 'd' : 'w';
       // supports default to the slabs of the chosen section on the drawing; WALLAP props only when there is no drawing
       let slabs = sec ? (sec.slabs || []).slice() : r.m0.s2.slabs.map(s => s.y), demoSlabs = false;
       const slabFrom = sec ? (slabs.length ? 'drawing' : 'none') : slabs.length ? 'wallap' : 'none';
@@ -1379,6 +1428,8 @@ function checks(j) {
   row('top', 'ראש קיר', w.top, d?.top, x => x > 0 ? ['y', `ראש הקיר ב-WALLAP גבוה ב-${m2(x)} מ׳ מהתכנית: החמרה`] : ['r', `ראש הקיר ב-WALLAP נמוך ב-${m2(x)} מ׳ מהתכנית: הקיר בפועל גבוה ממה שנבדק`]);
   row('gl', 'פני קרקע בצד הקרקע', w.gl, d?.gl, x => x > 0 ? ['y', `הקרקע ב-WALLAP גבוהה ב-${m2(x)} מ׳ מהתכנית: החמרה (לטובה)`] : ['r', `הקרקע בתכנית גבוהה ב-${m2(x)} מ׳ מ-WALLAP: היועץ בדק פחות קרקע מהקיים`]);
   row('exc', 'מפלס חפירה (סמך תחתון)', w.exc, d?.exc, x => x < 0 ? ['y', `החפירה ב-WALLAP עמוקה ב-${m2(x)} מ׳ מהתכנית: החמרה`] : ['r', `החפירה ב-WALLAP רדודה ב-${m2(x)} מ׳ מהתכנית: היועץ בדק חפירה קטנה מהקיים`]);
+  // water table: written on the drawing (מפלס מי תהום); higher water on the drawing than in WALLAP is not covered
+  if (d && d.wt != null) row('wt', 'מפלס מי תהום', w.wt > w.toe ? w.wt : null, d.wt, x => x > 0 ? ['y', `מי התהום ב-WALLAP גבוהים ב-${m2(x)} מ׳ מהתכנית: החמרה`] : ['r', `מי התהום בתכנית גבוהים ב-${m2(x)} מ׳ מ-WALLAP: היועץ בדק פחות מים מהקיים`]);
   // embedment below the excavation: the consultant's is the minimum required
   const eW = w.exc - w.toe, eD = d && d.toe != null ? (d.exc ?? w.exc) - d.toe : null;
   row('toe', 'תחתית קיר · הטמנה', w.toe, d?.toe, x => eD != null && eD < eW - T5 ? ['o', `הטמנה אצל היועץ ${eW.toFixed(2)} מ׳ (חובה), בתכנית ${eD.toFixed(2)} מ׳ בלבד. נדרש לבחון מיד`] : ['y', `הקיר בתכנית ${x > 0 ? 'עמוק' : 'רדוד'} ב-${m2(x)} מ׳ מ-WALLAP; ההטמנה בתכנית ${eD != null ? eD.toFixed(2) : '?'} מ׳ ≥ ${eW.toFixed(2)} מ׳ הנדרשים`]);
@@ -1409,6 +1460,7 @@ function buildJobModel(j) {
   if (d) {
     if (use('top', d.top)) m.top = d.top; if (use('gl', d.gl)) m.gl = d.gl; if (use('toe', d.toe)) m.toe = d.toe;
     if (use('exc', d.exc)) { m.exc = d.exc; m.base = d.exc; }
+    if (use('wt', d.wt)) m.wt = d.wt;
     // anchors: levels by the choice above; angle from the drawing only; force along the anchor axis = WALLAP horizontal
     // component over cos of the worse (steeper) of the two angles, rounded to whole tonnes
     const da = d.anchors, wa = m.anchors, pr = pairAnchors(wa, da);
