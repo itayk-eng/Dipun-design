@@ -1323,8 +1323,8 @@ function wallType(I) {
 function stepFiles() {
   return `<div class="panel"><label class="drop" id="drop"><b>גררו לכאן תכנית חתכים ודוחות WALLAP</b><span class="hint">קבצי PDF. אפשר כמה יחד. התכנית מזוהה לפי כותרות החתכים (EX_1, 1-1) והמפלסים שעליה.</span><span class="btn primary">בחירת קבצים<input type="file" accept=".pdf,application/pdf" multiple data-file></span></label></div>
   <div class="files">
-    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button><div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">Version 2026-12-16 08:03 UTC · עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
-    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button><div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">Version 2026-12-16 08:03 UTC · עדיין לא נטען דוח.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button><div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button><div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">עדיין לא נטען דוח.</p>'}</div></div>
   </div>
   <div class="footer"><span class="hint">${S.reports.length ? '' : 'יש לטעון לפחות דוח WALLAP אחד.'}</span><button type="button" class="primary" data-go="2" ${S.reports.length ? '' : 'disabled'}>המשך: דוחות WALLAP</button></div>`;
 }
@@ -1499,13 +1499,13 @@ function tabWallapSummary(j) {
   <details class="panel" id="pdfbox" data-rep="${r.id}"><summary style="cursor:pointer"><b>הדוח המקורי (PDF)</b> <span class="hint">${r.bytes ? 'נפתח כאן, עמוד אחר עמוד' : 'לא זמין לדוח זה'}</span></summary><div id="pdfpages" style="display:grid;gap:12px;margin-top:12px;justify-items:center"></div></details>`;
 }
 async function showPdf(r, box) {
-  if (!r.bytes || box.dataset.done) return; box.dataset.done = 1; box.innerHTML = '<p class="hint">Version 2026-12-16 08:03 UTC · טוען…</p>';
+  if (!r.bytes || box.dataset.done) return; box.dataset.done = 1; box.innerHTML = '<p class="hint">טוען…</p>';
   try { const lib = await getPdf(), doc = await lib.getDocument({ data: r.bytes.slice(), verbosity: 0 }).promise; box.innerHTML = '';
     const W = Math.min(900, box.clientWidth || 900);
     for (let p = 1; p <= doc.numPages; p++) { const page = await doc.getPage(p), v0 = page.getViewport({ scale: 1 }), sc = W / v0.width * (devicePixelRatio || 1), vp = page.getViewport({ scale: sc });
       const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.cssText = `width:${W}px;max-width:100%;border:1px solid var(--line);background:#fff`; box.appendChild(c);
       await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; }
-  } catch (e) { box.innerHTML = `<p class="hint">Version 2026-12-16 08:03 UTC · לא ניתן להציג את הקובץ (${esc(e.message || e)}).</p>`; delete box.dataset.done; }
+  } catch (e) { box.innerHTML = `<p class="hint">לא ניתן להציג את הקובץ (${esc(e.message || e)}).</p>`; delete box.dataset.done; }
 }
 
 // side calculation for the reinforcement, by the code, at the governing level of each face
