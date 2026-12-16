@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 09:45 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 10:01 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -900,6 +900,9 @@ function solve(m) {
   rows.forEach(r => { r.spSt = stir.at(r.y); });
   const gov = { Mpos: argmax(rows, r => r.Mpos), Mneg: argmax(rows, r => -r.Mneg), V: argmax(rows, r => r.Vabs), N: argmax(rows, r => r.N) };
   const warn = [...L.warn];
+  // final state with K0 from the report: the office expects K0 = 0.5, any other value is flagged for the engineer
+  const k0x = m.s2.K === 'K0' ? m.layers.filter((l, i) => (i === 0 || l.top > m.toe) && Math.abs(l.K0 - 0.5) > 0.005 && (m.layers[i - 1]?.top ?? Infinity) > m.toe) : [];
+  if (k0x.length) warn.push(`K0 בדוח שונה מ-0.5: ${k0x.map(l => `${l.name} K0 = ${l.K0}`).join(', ')}. המצב הסופי חושב לפי הדוח; לבדיקת המהנדס.`);
   if (stir.short) warn.push(pile ? `ספירלה Ø${stir.short.d}@10 לא מספיקה לגזירה. יש להגדיל את החתך או את קוטר הספירלה.` : `חישוקים Ø${stir.short.d}@10 עם ${stir.short.legs} רגליים לא מספיקים לגזירה. יש להוסיף קלמרות או לעבור לקוטר ${stir.short.next || 'גדול יותר'}.`);
   if (m.s2.on && !hasSlab) warn.push('לא הוגדרו תקרות כסמכים, ולכן המצב הסופי לא חושב. התכן לפי WALLAP בלבד.');
   if (rows.some(r => !r.okM)) warn.push('בחלק מהמפלסים החתך אינו מספיק לכפיפה גם בזיון מרבי. יש להגדיל את החתך.');
@@ -1365,6 +1368,9 @@ function checks(j) {
   // embedment below the excavation: the consultant's is the minimum required
   const eW = w.exc - w.toe, eD = d && d.toe != null ? (d.exc ?? w.exc) - d.toe : null;
   row('toe', 'תחתית קיר · הטמנה', w.toe, d?.toe, x => eD != null && eD < eW - T5 ? ['o', `הטמנה אצל היועץ ${eW.toFixed(2)} מ׳ (חובה), בתכנית ${eD.toFixed(2)} מ׳ בלבד. נדרש לבחון מיד`] : ['y', `הקיר בתכנית ${x > 0 ? 'עמוק' : 'רדוד'} ב-${m2(x)} מ׳ מ-WALLAP; ההטמנה בתכנית ${eD != null ? eD.toFixed(2) : '?'} מ׳ ≥ ${eW.toFixed(2)} מ׳ הנדרשים`]);
+  // K0 of the layers along the wall (default: from the report); the office value is 0.5
+  const kl = w.layers.filter((l, i) => i === 0 || l.top > w.toe), kx = kl.filter(l => Math.abs(l.K0 - 0.5) > 0.005);
+  out.push({ key: 'k0', noPick: true, label: 'K0 לחץ במנוחה (מצב סופי)', w: kl.map(l => l.K0).join(' / '), d: '0.5', diff: '', st: kx.length ? 'o' : 'ok', note: kx.length ? `K0 בדוח שונה מ-0.5: ${kx.map(l => `${l.name} ${l.K0}`).join(', ')}. ברירת המחדל לפי הדוח; אפשר לשנות בהגדרות ל-K0 = 0.5.` : '' });
   const wa = w.anchors, da = d ? d.anchors : [], cnt = d && wa.length !== da.length;
   // pair by level: equal counts pair in order; otherwise each WALLAP anchor takes the nearest free drawing anchor within 1 m
   const pm = pairAnchors(wa, da), usedD = new Set(pm.values());
@@ -1592,7 +1598,7 @@ function stepCheck() {
   const stc = { ok: ['good', '✓ תואם'], y: ['sy', 'החמרה (לטובה)'], o: ['so', 'לבחון מיד'], r: ['sr', 'קריטי'], miss: ['sr', '— חסר'] };
   const out = S.jobs.map((j, ji) => {
     const rows = checks(j), nW = rows.filter(r => r.st !== 'ok').length;
-    const pick = (r) => r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
+    const pick = (r) => r.noPick ? '<span class="hint">דוח</span>' : r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
     const body = rows.map(r => `<tr class="sev-${r.st}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
       + (r.det ? r.det.map(d => `<tr class="sub sev-${d.st}"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${stc[d.st][1]}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
