@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 15:17 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 15:29 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1328,6 +1328,14 @@ function addReport(text, name, bytes) {
   S.reports.push({ id, name, R, m0, runId: R.meta.runId || name, bytes, text });
   return '';
 }
+// why a PDF is neither a sections drawing nor a WALLAP report, in words the engineer can act on
+function diagnose(tk, name) {
+  const lv = levelsOf(tk).length, ti = tk.filter(t => TITLE_RE.test(t.s)).map(t => t.s), n = tk.length;
+  if (n < 30) return `${esc(name)}: אין בקובץ טקסט שאפשר לקרוא (${n} מילים). כנראה שהטקסט יוצא כקווים או כתמונה. יש לייצא מחדש את ה-PDF עם טקסט (ב-Revit: Vector processing, בלי "Convert text to outlines").`;
+  if (!ti.length) return `${esc(name)}: נמצאו ${lv} מפלסים אבל אף כותרת חתך (כמו 1-1, 2*-2*, EX_1, A-A). אם הכותרות כתובות אחרת, שלחו לי את הקובץ ואוסיף את הצורה.`;
+  if (lv < 6) return `${esc(name)}: נמצאו כותרות (${esc([...new Set(ti)].slice(0, 6).join(', '))}) אבל רק ${lv} מפלסים בצורה ‎+12.50. אם המפלסים כתובים אחרת, שלחו לי את הקובץ.`;
+  return null;
+}
 function addDrawing(tokens, name) { const d = readDrawing(tokens, name); if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.rejected.length) S.notes = (S.notes || []).concat(`${name}: ${d.rejected.length} כותרות (${d.rejected.slice(0, 6).join(', ')}) לא זוהו כחתך ולא נכללו.`); d.id = 'd' + (S.nid = (S.nid || 0) + 1); S.drawings.push(d); return ''; }
 async function openFiles(files) {
   if (S.step > 1) { showMsg('קבצים נטענים רק בשלב 1. הקבצים לא נוספו: מה שנפתר הוא רק מה שנטען בשלב 1. לקיר נוסף מתחילים מההתחלה. <button type="button" data-restart>התחל מחדש</button>', 'crit'); return; }
@@ -1339,9 +1347,14 @@ async function openFiles(files) {
     try {
       const lib = await getPdf(), buf = new Uint8Array(await f.arrayBuffer());
       const tk = await pdfTokens(lib, buf.slice());
-      const isW = tk.some(t => /WALLAP/i.test(t.s)) || tk.filter(t => /^(Stage|Summary|Strut|Run)$/i.test(t.s)).length > 3;
-      if (!isW && isDrawingText(tk)) { const r = addDrawing(tk, f.name); if (r) msgs.push(r); else { S.seen.add(key); S.drawings.at(-1).key = key; await findSlabs(lib, buf.slice(), S.drawings.at(-1)); } }
-      else { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (r) msgs.push(r); else { S.seen.add(key); S.reports.at(-1).key = key; } }
+      // a drawing may mention WALLAP or struts in its notes: read it as a drawing first whenever it looks like one, and
+      // fall back to a report only when no section is found
+      const looksW = tk.some(t => /WALLAP/i.test(t.s)) && tk.filter(t => /^(Stage|Summary|Strut|Run)$/i.test(t.s)).length > 3;
+      const looksD = isDrawingText(tk); let dErr = null;
+      if (looksD) { const r = addDrawing(tk, f.name); if (!r) { S.seen.add(key); S.drawings.at(-1).key = key; await findSlabs(lib, buf.slice(), S.drawings.at(-1)); continue; } dErr = r; }
+      let wErr = null;
+      if (!looksD || looksW || tk.some(t => /WALLAP/i.test(t.s))) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } wErr = r; }
+      msgs.push(dErr || diagnose(tk, f.name) || wErr);
     } catch (e) { msgs.push(`${esc(f.name)}: לא ניתן לקרוא (${esc(e.message || e)}).`); }
   }
   msgs.push(...(S.notes || []).map(esc)); S.notes = [];
