@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 10:01 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 10:05 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1444,7 +1444,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
   let s = `<defs><pattern id="hs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--soil)" stroke-width="2"/></pattern></defs>`;
   s += `<rect x="${xw1}" y="${Y(m.gl)}" width="${W - xw1}" height="${Y(m.toe) + 14 - Y(m.gl)}" fill="url(#hs)"/><rect x="0" y="${Y(m.exc)}" width="${xw0}" height="${Y(m.toe) + 14 - Y(m.exc)}" fill="url(#hs)" opacity=".55"/>`;
   s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.gl)}" y2="${Y(m.gl)}" stroke="var(--envl)" stroke-width="1.5"/><line x1="0" x2="${xw0}" y1="${Y(m.exc)}" y2="${Y(m.exc)}" stroke="var(--envl)" stroke-width="1.5"/>`;
-  if (m.wt > m.toe && m.wt < m.gl) s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="5 3"/><path d="M${W - 30} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>`;
+  if (m.wt > m.toe && m.wt < m.gl) s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="5 3"/><path d="M${W - 30} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>` + lbl(W - 34, Y(m.wt) - 2, `מ״ת \u2066${el(m.wt)}\u2069`, 'var(--water)', 'end');
   for (const sl of m.s2.slabs) s += `<rect x="${xw0 * 0.05}" y="${Y(sl.y)}" width="${xw0 * 0.95}" height="${Math.max(3, 0.3 * k)}" fill="${sl.on ? 'var(--grid)' : 'none'}" stroke="var(--line)" ${sl.on ? '' : 'stroke-dasharray="3 2"'}/>`;
   s += `<rect x="${xw0}" y="${Y(m.top)}" width="${tw}" height="${Y(m.toe) - Y(m.top)}" fill="${pile ? 'var(--surface-2)' : 'color-mix(in srgb,var(--water) 28%,var(--surface))'}" stroke="var(--wall)" stroke-width="1.4"/>`;
   for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, ya = Y(a.y), R0 = 30;
@@ -1516,6 +1516,8 @@ function scheme(m, fr, sol, W = 270) {
   if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · מינימום משרדי 1.5 t/m²', 'var(--crit)', 'start');
   s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
   if (pb.w > 0) s += lbl(x + (pb.s + pb.e + pb.w) * sx, Y(m.base) + 25, `מים ${fu(pb.w, 1)}`, 'var(--water)', 'end');
+  // water table level beside its arrow
+  if (m.wt < m.gl && m.wt > m.base) s += `<line x1="${x}" x2="${W - 26}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="4 3" stroke-width=".8"/><path d="M${W - 31} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>` + lbl(W - 34, Y(m.wt) - 3, `מ״ת \u2066${el(m.wt)}\u2069`, 'var(--water)', 'end');
   s += `<line x1="${x}" x2="${x}" y1="${Y(m.top)}" y2="${Y(m.base)}" stroke="var(--wall)" stroke-width="3"/>`;
   // slabs: support triangle + checkbox (V = support, X = not a support)
   m.s2.slabs.forEach((sl, i) => { const yy = Y(sl.y);
