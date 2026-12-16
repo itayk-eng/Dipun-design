@@ -67,7 +67,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 <nav class="steps" id="steps" aria-label="שלבים"></nav>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint">Version 2026-12-16 08:03 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint">Version 2026-12-16 08:15 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 
 <style>
@@ -1460,19 +1460,23 @@ function hookReader() {
       const w = f.contentWindow, d = f.contentDocument;
       if (!w.loadText) throw new Error('no reader');
       const st = d.createElement('style');
-      st.textContent = '#loadExample,#tab-loads,#tab-forces,#tab-anchors,#tab-design,#tab-stages,#tab-export{display:none!important} line.wall{stroke-width:7px!important} .wt-lab{font:700 13px Heebo,Arial,sans-serif;fill:#c2521b} .wt-i{font:500 11px "IBM Plex Mono",monospace;fill:#48545a}';
+      st.textContent = '#loadExample,#tab-loads,#tab-forces,#tab-anchors,#tab-design,#tab-stages,#tab-export{display:none!important} line.wall{stroke-width:7px!important} .wt-lab{font:700 15px Heebo,Arial,sans-serif;fill:#1d4ed8} .wt-i{font:600 12px "IBM Plex Mono",monospace;fill:#1d4ed8}';
       d.head.appendChild(st);
       S.reports.forEach((r, i) => w.loadText(r.text, r.name, false, i < S.reports.length - 1));
       // wall type and inertia beside the wall on the drawings
       const mark = () => {
         const rep = S.reports.find(r => r.name === (w.S && w.S.R && w.S.reports.find(x => x.R === w.S.R)?.name)) || S.reports.at(-1);
-        const I = rep.R.wall.I, t = I ? wallType(I) : null;
-        d.querySelectorAll('svg').forEach(svg => { const L = svg.querySelector('line.wall'); if (!L || svg.querySelector('.wt-lab')) return;
-          const x = +L.getAttribute('x1'), y1 = +L.getAttribute('y1'), y2 = +L.getAttribute('y2'), y = y1 + (y2 - y1) * 0.55, NS = 'http://www.w3.org/2000/svg';
+        const R = rep.R, I = R.wall.I, EI = R.wall.EI || (R.wall.E && I ? R.wall.E * I : null), t = I ? wallType(I) : null, F = (R.meta.units || 't,m').split(',')[0].trim() || 't';
+        // only the final-section drawing (it carries the RETAINED / EXCAVATION side titles), not the M, V or displacement charts
+        d.querySelectorAll('svg').forEach(svg => { const L = svg.querySelector('line.wall'); if (!L || !svg.querySelector('.side-t:not(.sm)') || svg.querySelector('.wt')) return;
+          const x = +L.getAttribute('x1'), y1 = +L.getAttribute('y1'), y2 = +L.getAttribute('y2'), y = y1 + (y2 - y1) * 0.3, NS = 'http://www.w3.org/2000/svg';
+          const x1 = x + 70, y0 = y - 70, x2 = x1 + 180, C = '#1d4ed8';
+          const top = t ? (t.startsWith('קיר סלארי') ? ['סלארי', `רוחב ${t.match(/\d+/)[0]} ס״מ`] : ['כלונס', t.replace('כלונס ', '')]) : [];
+          const lines = [...top.map((v, i) => `<text class="wt-lab" x="${x2}" y="${y0 - 8 - (top.length - 1 - i) * 18}" text-anchor="end">${v}</text>`),
+            `<text class="wt-i" x="${x2}" y="${y0 + 18}" text-anchor="end">I = ${I ? Math.round(I * 1e8).toLocaleString('en-US') : '–'} cm⁴/m</text>`,
+            `<text class="wt-i" x="${x2}" y="${y0 + 36}" text-anchor="end">EI = ${EI ? Math.round(EI).toLocaleString('en-US') : '–'} ${F}·m²/m</text>`];
           const g = d.createElementNS(NS, 'g'); g.setAttribute('class', 'wt');
-          g.innerHTML = `<line x1="${x - 70}" y1="${y}" x2="${x - 6}" y2="${y}" stroke="#c2521b" stroke-width="1.5"/><path d="M${x - 6} ${y}l-8 -4v8z" fill="#c2521b"/>` +
-            (t ? `<text class="wt-lab" x="${x - 74}" y="${y - 4}" text-anchor="end">${t}</text>` : '') +
-            `<text class="wt-i" x="${x - 74}" y="${y + (t ? 12 : -4)}" text-anchor="end">I = ${I ? I.toFixed(5) : '–'} m⁴/m</text>`;
+          g.innerHTML = `<circle cx="${x + 4}" cy="${y}" r="3" fill="${C}"/><path d="M${x + 4} ${y}L${x1} ${y0}H${x2}" fill="none" stroke="${C}" stroke-width="2"/>` + lines.join('');
           svg.appendChild(g); });
       };
       mark(); new w.MutationObserver(() => mark()).observe(d.body, { childList: true, subtree: true });
