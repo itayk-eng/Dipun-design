@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 10:19 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 15:09 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1097,7 +1097,8 @@ function stirrups(m, rows, g, L) {
 // ===== Sections drawing reader: finds each section (EX_1, 1-1, ...) and reads its levels, anchors and existing rebar notes =====
 // tokens: [{s, x, y}] with y growing downwards (page coordinates)
 const LEVEL_RE = /^\(?([+-]\d{1,3}\.\d{2})\)?$/;
-const TITLE_RE = /^(?:[A-Z]{1,4}[_-]\d{1,3}\**|\d{1,3}-\d{1,3}\**|[A-Z]-[A-Z]\**)$/;
+// EX_1, EX_2*, 1-1, 2*-2*, A-A; both sides of N-N must agree, so lot numbers such as 901-904 are not titles
+const TITLE_RE = /^(?:[A-Z]{1,4}[_-]\d{1,3}\**|(\d{1,3})(\**)-\1\2|([A-Z])(\**)-\3\4)$/;
 function isDrawingText(tokens) {
   const lv = tokens.filter(t => LEVEL_RE.test(t.s)).length, ti = tokens.filter(t => TITLE_RE.test(t.s)).length;
   return lv >= 6 && ti >= 1;
@@ -1107,14 +1108,16 @@ function readDrawing(tokens, name) {
   // a title belongs to a drawing row; rows by y
   titles.sort((a, b) => a.y - b.y);
   const rows = [];
-  for (const t of titles) { const r = rows.find(r => Math.abs(r.y - t.y) < 80); if (r) { r.t.push(t); r.y = (r.y * (r.t.length - 1) + t.y) / r.t.length; } else rows.push({ y: t.y, t: [t] }); }
+  // titles of one row of sections can sit at quite different heights (each under its own section): a new row only
+  // after a clear vertical gap
+  for (const t of titles) { const r = rows[rows.length - 1]; if (r && t.y - r.yMax < 400) { r.t.push(t); r.yMax = t.y; } else rows.push({ y: t.y, yMin: t.y, yMax: t.y, t: [t] }); }
   const sections = [], rejected = [];
-  rows.sort((a, b) => a.y - b.y).forEach((row, ri) => {
-    const yTop = ri ? rows[ri - 1].y + 40 : -1e9, yBot = row.y + 20;
+  rows.forEach((row, ri) => {
+    const yTop = ri ? rows[ri - 1].yMax + 40 : -1e9;
     const ts = row.t.sort((a, b) => a.x - b.x);
     ts.forEach((t, i) => {
       const x0 = i ? (ts[i - 1].x + t.x) / 2 : -1e9, x1 = i < ts.length - 1 ? (t.x + ts[i + 1].x) / 2 : 1e9;
-      const tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
+      const yBot = Math.max(t.y, row.t.reduce((a, q) => a + q.y, 0) / row.t.length) + 20, tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
       const sec = readSection(tk, t.s);
       if (sec) { sec.x0 = x0; sec.yTop = yTop; sections.push(sec); } else rejected.push(t.s);
     });
@@ -1124,22 +1127,33 @@ function readDrawing(tokens, name) {
 function readSection(tk, title) {
   const lv = tk.filter(q => LEVEL_RE.test(q.s)).map(q => ({ v: +q.s.match(LEVEL_RE)[1], y: q.y, x: q.x, par: /^\(/.test(q.s) }));
   if (lv.length < 3) return null;
-  // vertical scale: least squares of level value against page y (main levels only)
-  const main = lv.filter(l => !l.par);
-  const n = main.length, sy = main.reduce((a, l) => a + l.y, 0), sv = main.reduce((a, l) => a + l.v, 0);
-  const syy = main.reduce((a, l) => a + l.y * l.y, 0), syv = main.reduce((a, l) => a + l.y * l.v, 0);
-  const slope = (n * syv - sy * sv) / (n * syy - sy * sy), icpt = (sv - slope * sy) / n;
+  // vertical scale: the largest set of level labels that sit on one straight scale. Drawings often break the wall
+  // (the lower part drawn shorter), and carry level notes of the rebar cage or of a neighbour: those fall outside.
+  const all = lv.filter(l => !l.par);
+  const fitSet = set => { const n = set.length, sy = set.reduce((a, l) => a + l.y, 0), sv = set.reduce((a, l) => a + l.v, 0), syy = set.reduce((a, l) => a + l.y * l.y, 0), syv = set.reduce((a, l) => a + l.y * l.v, 0); const b = (n * syv - sy * sv) / (n * syy - sy * sy); return { b, a: (sv - b * sy) / n }; };
+  let best = null;
+  const tryScale = b => { if (!(b < 0)) return; for (const l0 of all) { const a = l0.v - b * l0.y, set = all.filter(l => Math.abs(a + b * l.y - l.v) <= 0.06);
+      const span = set.length ? Math.max(...set.map(l => l.v)) - Math.min(...set.map(l => l.v)) : 0, sc = set.length * 100 + span;
+      if (!best || sc > best.sc) best = { sc, set }; } };
+  for (const ptm of [56.693, 28.346, 141.73, 14.173, 37.795, 70.866]) tryScale(-1 / ptm);   // 1:50, 1:100, 1:20, 1:200, 1:75, 1:40
+  if (all.length >= 3) tryScale(fitSet(all).b);
+  const main = best ? best.set : [];
+  if (main.length < 3) return null;
+  const { b: slope, a: icpt } = fitSet(main);
   const elevAt = y => icpt + slope * y;
   // a real section has its level labels on one vertical scale: higher levels higher on the sheet, a sane drawing
   // scale, and every label sitting on the fitted line. Floor plans carry level tags too, but scattered, so they fail here.
   if (main.length < 3 || !(slope < 0)) return null;
   const ptm = 1 / Math.abs(slope), res = Math.max(...main.map(l => Math.abs(elevAt(l.y) - l.v)));
   if (ptm < 5 || ptm > 300 || res > 0.25 || Math.max(...main.map(l => l.v)) - Math.min(...main.map(l => l.v)) < 3) return null;
-  const top = Math.max(...main.map(l => l.v)), toe = Math.min(...main.map(l => l.v));
+  // the toe may be drawn below a break, off the scale: take the lowest level written in the section
+  const top = Math.max(...main.map(l => l.v)), toe = Math.min(...all.map(l => l.v)), toeOff = toe < Math.min(...main.map(l => l.v)) - 0.01;
   // anchors: an angle mark (17°) near each anchor head; the anchor level is the nearest level label just above it
   const angles = tk.filter(q => /^\d{1,2}(\.\d)?°$/.test(q.s));
   const forces = [];
   tk.forEach((q, i) => { if (/^t\/m?$/.test(q.s) || (q.s === 't' && tk.some(p => p.s === '/m' && Math.abs(p.y - q.y) < 4 && p.x - q.x < 12 && p.x > q.x))) { const nb = tk.filter(p => /^\d+(\.\d+)?$/.test(p.s) && Math.abs(p.y - q.y) < 14 && q.x - p.x > 0 && q.x - p.x < 40).sort((a, b) => (q.x - a.x) - (q.x - b.x))[0]; if (nb) forces.push({ T: +nb.s, x: nb.x, y: nb.y }); } });
+  // written as one word: 30t/m, or reversed by right-to-left text: m/t35
+  tk.forEach(q => { const m1 = q.s.match(/^(\d+(?:\.\d+)?)t\/m$/) || q.s.match(/^m\/t(\d+(?:\.\d+)?)$/); if (m1) forces.push({ T: +m1[1], x: q.x, y: q.y }); });
   const marks = angles.length ? angles.map(a => ({ x: a.x, y: a.y, incl: parseFloat(a.s), win: 1.6 })) : forces.map(f => ({ x: f.x, y: f.y, incl: null, win: 2.0 }));
   const anchors = marks.map(a => {
     const e = elevAt(a.y);
@@ -1159,7 +1173,7 @@ function readSection(tk, title) {
   const bars = tk.filter(q => /^\d{1,2}@\d{2}$/.test(q.s)).map(q => q.s);
   const lens = tk.filter(q => /^L=\d+$/.test(q.s)).map(q => q.s);
   const others = [...new Set(lv.filter(l => ![top, toe, exc, ...anchors.map(a => a.y)].some(v => v != null && Math.abs(v - l.v) < 0.005)).map(l => (l.par ? '(' : '') + (l.v >= 0 ? '+' : '') + l.v.toFixed(2) + (l.par ? ')' : '')))];
-  return { title, top, toe, exc, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y })), slabs: [] };
+  return { title, top, toe, toeOff, exc, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y })), slabs: [] };
 }
 // Future slabs are drawn as grey bands on the excavation side without a level text. Find them on the rendered page.
 // px(x, y) -> [r, g, b] in page units (1 px = 1 pt, same frame as the text tokens)
