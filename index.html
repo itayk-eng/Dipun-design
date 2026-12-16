@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 10:06 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 10:19 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1460,27 +1460,41 @@ function section(m, fr, sol, W = 420, opt = {}) {
   if (!bars) { s += wallMark(m, fr, xw0, xw1, W); return fig('חתך וסכמה', `${wallName(m)} · ללא פריסת ברזל`, W, s); }
   for (const z of sol.stir.zones) { const y1 = Y(z.top), y2 = Y(z.bot); s += `<path d="M${xs - 3} ${y1}h6M${xs} ${y1}V${y2}M${xs - 3} ${y2}h6" stroke="var(--anchor)" fill="none"/>`; if (y2 - y1 > 60) s += vtxt(xs + 9, (y1 + y2) / 2, `Ø${z.d}@${cmS(z.sp)} ${pile ? 'ספירלה' : 'חישוקים'} · ${Lcm(z.top - z.bot)}`, 'var(--anchor)'); }
   // bars: outer face (ב.ח) and inner face (ב.פ) in their own colours; extra bars of layer 1 sit between the main bars, "ש.2" is a second layer
-  const col = i => xw0 - 82 - i * 17; let ci = 0;
+  // columns as in the cage: each face's main bars nearest its own face, extra bars of layer 1 next, "ש.2" innermost.
+  // drawing right to left: ב.ח main (soil side) → ב.ח extras → ב.ח ש.2 | gap | ב.פ ש.2 → ב.פ extras → ב.פ main (site side)
   const tag = (f, layer) => (layer === 2 ? 'ש.2 ' : '') + (f === 'out' ? 'ב.ח' : 'ב.פ');
   const bt = (f, layer, n, d, Lm, sp) => `${tag(f, layer)} ${pile ? `${n}Ø${d}` : `Ø${d}@${cmS(sp)}`} L=${Lcm(Lm)}`;
+  const has = (f, l) => L.faces[f].adds.some(a => (a.layer || 1) === l), nC = ['out', 'in'].reduce((t, f) => t + has(f, 1) + has(f, 2), 0);
+  const R0 = xw0 - 82, fit = Math.min(1, (R0 - 16) / (2 * 13 + nC * 32 + 40)), MAIN = 13 * Math.max(fit, 0.8), STEP = 32 * fit, GAP = 40 * fit;
+  const pos = { out: {}, in: {} }; let x = R0;
+  pos.out.main = [x, x - MAIN]; x -= MAIN;
+  if (has('out', 1)) { x -= STEP; pos.out[1] = x; } if (has('out', 2)) { x -= STEP; pos.out[2] = x; }
+  x -= GAP;
+  if (has('in', 2)) { pos.in[2] = x; x -= STEP; } if (has('in', 1)) { pos.in[1] = x; x -= STEP; }
+  pos.in.main = [x - MAIN, x]; const xMin = x - MAIN;
   for (const f of ['out', 'in']) {
-    const F = L.faces[f], c0 = ci, clr = f === 'out' ? 'var(--bout)' : 'var(--bin)';
-    F.pieces.forEach((p, i) => { const x = col(c0 + (i % 2)), y1 = Y(p.top), y2 = Y(p.bot);
-      s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 9);
-      if (i) { const xp = col(c0 + ((i - 1) % 2)); s += `<path d="M${Math.min(x, xp) - 3} ${Y(F.pieces[i - 1].top)}H${Math.max(x, xp) + 3}M${Math.min(x, xp) - 3} ${Y(p.bot)}H${Math.max(x, xp) + 3}" stroke="var(--anchor)" stroke-dasharray="2 2"/>` + vtxt(Math.max(x, xp) + 6, (Y(F.pieces[i - 1].top) + Y(p.bot)) / 2, `חפייה ${Lcm(F.lap)}`, 'var(--anchor)', 9); } });
-    ci += 2;
+    const F = L.faces[f], clr = f === 'out' ? 'var(--bout)' : 'var(--bin)', P = pos[f];
+    // main pieces alternate between the two main columns so every lap is visible; the outer column is nearest the face
+    F.pieces.forEach((p, i) => { const x = P.main[i % 2], y1 = Y(p.top), y2 = Y(p.bot);
+      s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.2"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 9);
+      if (i) { const xp = P.main[(i - 1) % 2], xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(F.pieces[i - 1].top)}H${xb}M${xa} ${Y(p.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>` + vtxt(xb + 4, (Y(F.pieces[i - 1].top) + Y(p.bot)) / 2, `חפייה ${Lcm(F.lap)}`, 'var(--anchor)', 9); } });
     for (const layer of [1, 2]) {
-      const A = F.adds.filter(a => (a.layer || 1) === layer); if (!A.length) continue;
-      const x = col(ci);
-      A.forEach(a => { const y1 = Y(a.top), y2 = Y(a.bot);
+      const A = F.adds.filter(a => (a.layer || 1) === layer).sort((p, q) => q.top - p.top); if (!A.length) continue;
+      const x0 = P[layer];
+      A.forEach((a, i) => {
+        // bars of one column that overlap (lapped pieces) step aside by 7 px so they never read as one bar
+        const prev = A[i - 1], shift = prev && prev.bot < a.top + 1e-6 ? ((A.slice(0, i).filter((q, k) => A[k + 1] && A[k + 1].top > q.bot - 1e-6).length) % 2 ? 7 : 0) : 0;
+        const x = x0 + (f === 'out' ? -shift : shift), y1 = Y(a.top), y2 = Y(a.bot);
         s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="${layer === 2 ? 3 : 2}" ${layer === 2 ? 'stroke-dasharray="7 3"' : ''}/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, layer, a.n, a.d, a.L, a.sp) : (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`) + ` L=${Lcm(a.L)}`, clr, 9.5);
+        if (prev && prev.bot < a.top + 1e-6) { const xp = x0 + (f === 'out' ? -1 : 1) * (shift ? 0 : 7), xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(Math.min(prev.bot, a.top) > 0 ? a.top : a.top)}H${xb}M${xa} ${Y(prev.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>`; }
         // reference dimension for short bars: distance from the nearest anchor head / excavation / toe
-        if (a.ref && !a.ref.fixed) { const ye = Y(a.ref.end === 'top' ? a.top : a.bot), yr = Y(a.ref.y), xd = x + 7;
+        if (a.ref && !a.ref.fixed && a.ref.dist > 0.005) { const ye = Y(a.ref.end === 'top' ? a.top : a.bot), yr = Y(a.ref.y), xd = x + 8;
           s += `<path d="M${xd} ${yr}V${ye}M${xd - 4} ${yr}h8M${xd - 4} ${ye}h8" stroke="var(--ink)" stroke-width=".9" fill="none"/>` + (Math.abs(ye - yr) > 14 ? vtxt(xd + 8, (ye + yr) / 2, String(Lcm(a.ref.dist)), 'var(--ink)', 9.5) : lbl(xd + 6, Math.max(ye, yr) + 10, String(Lcm(a.ref.dist)), 'var(--ink)', 'start')); }
       });
-      ci++;
     }
   }
+  const col = () => xMin;
+  let ci = 0;
   s += `<line x1="${col(ci) - 4}" x2="${xw0 - 4}" y1="${Y(L.yb0)}" y2="${Y(L.yb0)}" stroke="var(--muted)" stroke-dasharray="3 2"/>` + lbl(xw0 - 28, Y(L.yb0) + 13, `ללא ברזל ${Lcm(L.yb0 - m.toe)}`, 'var(--muted)', 'end') + lbl(xw0 - 28, Y(L.yt0) - 3, `קוץ ${Lcm(L.yt0 - m.top)}`, 'var(--muted)', 'end');
   s += lbl(xw0 / 2, PH - 6, 'ב.פ · לפנים המגרש', 'var(--bin)') + lbl((xw1 + W) / 2, PH - 6, 'ב.ח · לכיוון האדמה', 'var(--bout)');
   return fig('חתך ופריסת ברזל', `${pile ? `כלונס Ø${Math.round(sc.D * 100)} @ ${sc.s} מ׳` : `קיר סלארי ${Math.round(sc.h * 100)} ס״מ`} · ב.ח כחול · ב.פ סגול`, W, s);
