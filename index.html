@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 16:01 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 16:06 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1374,11 +1374,75 @@ function diagnose(tk, name) {
   const lv = levelsOf(tk).length, ti = findTitles(tk).map(t => t.s), n = tk.length;
   if (n < 30) return `${esc(name)}: אין בקובץ טקסט שאפשר לקרוא (${n} מילים). כנראה שהטקסט יוצא כקווים או כתמונה. יש לייצא מחדש את ה-PDF עם טקסט (ב-Revit: Vector processing, בלי "Convert text to outlines").`;
   if (lv >= 6) return `${esc(name)}: נמצאו ${lv} מפלסים, אבל אף קבוצה מהם לא יושבת על קנה מידה אחד כמו בחתך. שלחו לי את הקובץ ואבדוק.`;
-  if (lv < 6) return `${esc(name)}: נמצאו כותרות (${esc([...new Set(ti)].slice(0, 6).join(', '))}) אבל רק ${lv} מפלסים בצורה ‎+12.50. אם המפלסים כתובים אחרת, שלחו לי את הקובץ.`;
+  if (lv < 6) return ti.length ? `${esc(name)}: נמצאו כותרות (${esc([...new Set(ti)].slice(0, 6).join(', '))}) אבל רק ${lv} מפלסים בצורה ‎+12.50, מעט מדי לחתך.` : `${esc(name)}: אין בו מפלסים (כמו ‎+12.50) ואין בו נתוני WALLAP, ולכן הוא לא תכנית חתכים ולא דוח. אם זה כן אחד מהם, אפשר לשלוח אותו לבדיקה.`;
   return null;
 }
-function addDrawing(tokens, name) { const d = readDrawing(tokens, name); if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.layout === 'untitled') S.notes = (S.notes || []).concat(`${name}: לא נמצאו כותרות חתכים בטקסט, ולכן החתכים נקראו לפי קבוצות המפלסים ונקראים "חתך 1", "חתך 2"… מימין לשמאל. ודאו בשלב השיוך איזה חתך הוא איזה.`);
+function addDrawing(tokens, name, pre) { const d = pre || readDrawing(tokens, name);
+  // the same title twice on one sheet (a view placed twice, a repeated label) gets a running number, so each is its own section
+  { const seen = {}; for (const q of d.sections) { seen[q.title] = (seen[q.title] || 0) + 1; if (seen[q.title] > 1) q.title += ` (${seen[q.title]})`; } } if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.layout === 'untitled') S.notes = (S.notes || []).concat(`${name}: לא נמצאו כותרות חתכים בטקסט, ולכן החתכים נקראו לפי קבוצות המפלסים ונקראים "חתך 1", "חתך 2"… מימין לשמאל. ודאו בשלב השיוך איזה חתך הוא איזה.`);
   if (d.rejected.length) S.notes = (S.notes || []).concat(`${name}: ${d.rejected.length} כותרות (${d.rejected.slice(0, 6).join(', ')}) לא זוהו כחתך ולא נכללו.`); d.id = 'd' + (S.nid = (S.nid || 0) + 1); S.drawings.push(d); return ''; }
+// ---- what is this file? Read it both ways, score each reading, and keep the one that is clearly better.
+// When neither is clearly better the engineer is asked; a file card can always be switched to the other type.
+async function probe(lib, buf, name) {
+  const tk = await pdfTokens(lib, buf.slice()), txt = tk.slice(0, 4000).map(t => t.s).join(' ');
+  const sigW = /WALLAP/i.test(txt) && /GEOSOLVE|Run\s*ID|filename\/Run|Stage\s*No/i.test(txt);
+  let rep = null;
+  try { const t = await pdfToText(lib, buf.slice()), R = parseWallap(t.replace(/\f/g, '\n\f\n')), ok = !!(R.wall.toe || R.summary.envelope.length);
+    rep = { t, R, ok, score: ok ? 60 + Math.min(20, R.summary.envelope.length) + Math.min(10, R.stages.length) + (sigW ? 40 : 0) : (sigW ? 20 : 0) }; } catch (e) { rep = { ok: false, score: 0, err: String(e.message || e) }; }
+  let d = null, dScore = 0;
+  try { d = readDrawing(tk, name); const n = d.sections.length;
+    if (n) dScore = 40 + Math.min(30, 5 * n) + Math.min(20, d.sections.reduce((a, q) => a + q.labels.length, 0) / n) + (d.layout !== 'untitled' ? 20 : 0) - (sigW ? 60 : 0); } catch (e) { d = null; }
+  return { tk, rep, d, dScore, rScore: rep.score, sigW };
+}
+function chooseBox(title, html, opts) {
+  return new Promise(res => {
+    const box = document.createElement('div'); box.className = 'modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.innerHTML = `<div class="mbox" style="border-top-color:var(--accent)"><h2>${esc(title)}</h2>${html}<div class="footer">${opts.map(([v, t], i) => `<button type="button" ${i ? '' : 'class="primary"'} data-v="${v}">${esc(t)}</button>`).join('')}</div></div>`;
+    document.body.appendChild(box); box.querySelector('[data-v]').focus();
+    box.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { box.remove(); res(b.dataset.v); } });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') { box.remove(); res('skip'); } });
+  });
+}
+const repSummary = R => `${R.meta.runId || 'דוח'} · ${R.stages.length} שלבים · עוגן/תמיכה: ${(R.struts || []).length} · תחתית ${el(R.wall.toe)}`;
+const drSummary = d => `${d.sections.length} חתכים: ${d.sections.slice(0, 8).map(q => q.title).join(', ')}${d.layout === 'untitled' ? ' (ללא כותרות)' : ''}`;
+// force: 'd' or 'r' to read the file one way only
+async function loadOne(lib, buf, name, key, force) {
+  const P = await probe(lib, buf, name);
+  let kind = force;
+  if (!kind) {
+    const best = Math.max(P.dScore, P.rScore), gap = Math.abs(P.dScore - P.rScore);
+    if (best <= 0) return diagnose(P.tk, name) || `${esc(name)}: לא זוהה כתכנית חתכים וגם לא כדוח WALLAP.`;
+    if (best >= 60 && gap >= 25) kind = P.dScore > P.rScore ? 'd' : 'r';
+    else {
+      const opts = [];
+      if (P.d && P.d.sections.length) opts.push(['d', 'תכנית חתכים']);
+      if (P.rep.ok) opts.push(['r', 'דוח WALLAP']);
+      if (P.rScore > P.dScore) opts.reverse();
+      opts.push(['skip', 'לא לטעון']);
+      kind = await chooseBox(`מה הקובץ ${name}?`, `<p style="margin:0 0 8px">לא ברור לי בוודאות. כך הוא נקרא בכל אחת מהדרכים:</p><ul>${P.d && P.d.sections.length ? `<li><b>כתכנית חתכים:</b> ${esc(drSummary(P.d))}</li>` : ''}${P.rep.ok ? `<li><b>כדוח WALLAP:</b> ${esc(repSummary(P.rep.R))}</li>` : ''}</ul>`, opts);
+      if (kind === 'skip') return `${esc(name)}: לא נטען (לפי בחירתך).`;
+    }
+  }
+  S.srcs = S.srcs || {}; S.srcs[key] = { buf: buf.slice(), name };
+  if (kind === 'd') {
+    if (!P.d || !P.d.sections.length) return `${esc(name)}: לא נמצאו בו חתכים (מפלסים על קנה מידה אחד).`;
+    const r = addDrawing(P.tk, name, P.d); if (r) return r;
+    S.seen.add(key); const D = S.drawings.at(-1); D.key = key; D.sure = !!force || P.dScore - P.rScore >= 25; await findSlabs(lib, buf.slice(), D); return '';
+  }
+  if (!P.rep.ok) return `${esc(name)}: לא נקרא כדוח WALLAP: לא נמצאו בו נתוני קיר ומעטפת.`;
+  const r = addReport(P.rep.t, name, buf.slice()); if (r) return r;
+  S.seen.add(key); const Rr = S.reports.at(-1); Rr.key = key; Rr.sure = !!force || P.rScore - P.dScore >= 25; return '';
+}
+async function switchType(kind, id) {
+  const it = kind === 'd' ? S.drawings.find(x => x.id === id) : S.reports.find(x => x.id === id); if (!it) return;
+  const src = (S.srcs || {})[it.key]; if (!src) return;
+  if (kind === 'd') { S.drawings = S.drawings.filter(x => x !== it); for (const k in S.assign) if (k.startsWith(id + ':')) delete S.assign[k]; }
+  else { S.reports = S.reports.filter(x => x !== it); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; }
+  S.seen.delete(it.key); showMsg('קורא מחדש…', 'busy');
+  const r = await loadOne(await getPdf(), src.buf, src.name, it.key, kind === 'd' ? 'r' : 'd');
+  if (r) { (kind === 'd' ? S.drawings : S.reports).push(it); S.seen.add(it.key); }   // the other reading failed: keep the file as it was
+  autoAssign(); render(); showMsg(r ? `${r}<br>הקובץ נשאר כ${kind === 'd' ? 'תכנית חתכים' : 'דוח WALLAP'}.` : `${esc(src.name)} נטען מחדש כ${kind === 'd' ? 'דוח WALLAP' : 'תכנית חתכים'}.`, r ? 'crit' : 'ok');
+}
 async function openFiles(files) {
   if (S.step > 1) { showMsg('קבצים נטענים רק בשלב 1. הקבצים לא נוספו: מה שנפתר הוא רק מה שנטען בשלב 1. לקיר נוסף מתחילים מההתחלה. <button type="button" data-restart>התחל מחדש</button>', 'crit'); return; }
   const msgs = []; showMsg('קורא קבצים…', 'busy');
@@ -1388,19 +1452,8 @@ async function openFiles(files) {
     if (S.seen.has(key)) { msgs.push(`${esc(f.name)}: הקובץ כבר נטען, ולא נוסף שוב.`); continue; }
     try {
       const lib = await getPdf(), buf = new Uint8Array(await f.arrayBuffer());
-      const tk = await pdfTokens(lib, buf.slice());
-      // a drawing may mention WALLAP or struts in its notes: read it as a drawing first whenever it looks like one, and
-      // fall back to a report only when no section is found
-      // a WALLAP report says so in its page header (program name, GEOSOLVE licence, Run ID): read it as a report first.
-      // Its graph pages carry elevation axes that could pass for a section, so the drawing test comes only after.
-      const txt = tk.slice(0, 4000).map(t => t.s).join(' ');
-      const looksW = /WALLAP/i.test(txt) && /GEOSOLVE|Run\s*ID|filename\/Run|Stage\s*No/i.test(txt);
-      if (looksW) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } }
-      const looksD = !looksW && isDrawingText(tk); let dErr = null;
-      if (looksD) { const r = addDrawing(tk, f.name); if (!r) { S.seen.add(key); S.drawings.at(-1).key = key; await findSlabs(lib, buf.slice(), S.drawings.at(-1)); continue; } dErr = r; }
-      let wErr = null;
-      if (!looksW && (!looksD || tk.some(t => /WALLAP/i.test(t.s)))) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } wErr = r; }
-      msgs.push(dErr || diagnose(tk, f.name) || wErr);
+      const r = await loadOne(lib, buf, f.name, key, null);
+      if (r) msgs.push(r);
     } catch (e) { msgs.push(`${esc(f.name)}: לא ניתן לקרוא (${esc(e.message || e)}).`); }
   }
   msgs.push(...(S.notes || []).map(esc)); S.notes = [];
@@ -1714,8 +1767,8 @@ function wallType(I) {
 function stepFiles() {
   return `<div class="panel"><label class="drop" id="drop"><b>גררו לכאן תכנית חתכים ודוחות WALLAP</b><span class="hint">קבצי PDF. אפשר כמה יחד. התכנית מזוהה לפי כותרות החתכים (EX_1, 1-1) והמפלסים שעליה.</span><span class="btn primary">בחירת קבצים<input type="file" accept=".pdf,application/pdf" multiple data-file></span></label></div>
   <div class="files">
-    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button><div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
-    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button><div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">עדיין לא נטען דוח.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>תכניות חתכים</h2><span class="hint">${S.drawings.length} קבצים</span></div><div class="flist">${S.drawings.map(d => `<div class="fitem"><b>${esc(d.name)}</b><button type="button" data-rmd="${d.id}" aria-label="הסר תכנית">✕ הסר</button>${(S.srcs || {})[d.key] ? '' : '<!--'}<button type="button" data-sw="d:${d.id}" title="הקובץ נקרא כתכנית; לקרוא אותו כדוח WALLAP">זה דוח?</button>${(S.srcs || {})[d.key] ? '' : '-->'}<div class="chips">${d.sections.map(s => `<span class="chip">${esc(s.title)}</span>`).join('')}</div></div>`).join('') || '<p class="hint">עדיין לא נטענה תכנית. אפשר להמשיך גם בלעדיה, לפי WALLAP בלבד.</p>'}</div></div>
+    <div class="panel"><div class="phead"><h2>דוחות WALLAP</h2><span class="hint">${S.reports.length} דוחות</span></div><div class="flist">${S.reports.map(r => `<div class="fitem"><b>${esc(r.runId)}</b><button type="button" data-rmr="${r.id}" aria-label="הסר דוח">✕ הסר</button>${(S.srcs || {})[r.key] ? '' : '<!--'}<button type="button" data-sw="r:${r.id}" title="הקובץ נקרא כדוח; לקרוא אותו כתכנית חתכים">זו תכנית?</button>${(S.srcs || {})[r.key] ? '' : '-->'}<div class="chips"><span class="chip">${esc(r.R.meta.units || '')}</span><span class="chip">${r.m0.anchors.length} עוגנים</span><span class="chip">${r.R.stages.length} שלבים</span></div><span class="hint" style="width:100%">${esc(r.name)}</span></div>`).join('') || '<p class="hint">עדיין לא נטען דוח.</p>'}</div></div>
   </div>
   <div class="footer"><span class="hint">${S.reports.length ? '' : 'יש לטעון לפחות דוח WALLAP אחד.'}</span><button type="button" class="primary" data-go="2" ${S.reports.length ? '' : 'disabled'}>המשך: דוחות WALLAP</button></div>`;
 }
@@ -2132,12 +2185,13 @@ const curJob = () => S.jobs[S.cur];
 function keepOver(j, k, v) { j.over = j.over || { top: {}, sec: {} }; if (k.startsWith('sec.')) j.over.sec[k.slice(4)] = v; else if (k.includes('.')) { const [a, b] = k.split('.'); j.over.top[a] = { ...(j.over.top[a] || {}), [b]: v }; } else j.over.top[k] = v; }
 const app = $('#app');
 app.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart]'); if (!t) return;
+  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
   if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
   if (t.dataset.rmd) { const id = t.dataset.rmd; S.seen?.delete(S.drawings.find(d => d.id === id)?.key); S.drawings = S.drawings.filter(d => d.id !== id); for (const k in S.assign) if (k.startsWith(id + ':')) delete S.assign[k]; S.jobs = S.jobs.filter(j => !j.sec || S.drawings.some(d => d.sections.includes(j.sec))); S.cur = 0; render(); return; }
-  if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
+  if (t.dataset.sw) { const [k, id] = t.dataset.sw.split(':'); switchType(k, id); return; }
+  if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.srcs = {}; S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
   if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v; resetJob(j); render(); return; }
   if ('run' in t.dataset) { S.jobs.forEach(j => { j.approved = true; resetJob(j); }); S.step = 5; S.cur = 0; S.tab = 'scheme'; showMsg(''); render(); return; }
