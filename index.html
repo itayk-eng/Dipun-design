@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 10:05 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 10:06 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1718,7 +1718,7 @@ function hookReader() {
       const w = f.contentWindow, d = f.contentDocument;
       if (!w.loadText) throw new Error('no reader');
       const st = d.createElement('style');
-      st.textContent = '#loadExample,#tab-loads,#tab-forces,#tab-anchors,#tab-design,#tab-stages,#tab-export{display:none!important} line.wall{stroke-width:7px!important} .wt-lab{font:700 15px Heebo,Arial,sans-serif;fill:#1d4ed8} .wt-i{font:600 12px "IBM Plex Mono",monospace;fill:#1d4ed8}';
+      st.textContent = '#loadExample,#tab-loads,#tab-forces,#tab-anchors,#tab-design,#tab-stages,#tab-export{display:none!important} line.wall{stroke-width:7px!important} nav.tabs{gap:8px!important;border-bottom:0!important;padding:6px 0 10px!important} nav.tabs button{font:600 15px Heebo,Arial,sans-serif!important;padding:12px 26px!important;border:1.5px solid #1f5fbf!important;border-radius:3px!important;background:#fff!important;color:#1f5fbf!important;margin:0!important;min-height:44px} nav.tabs button:hover{background:#e6eefb!important} nav.tabs button[aria-selected=true]{background:#1f5fbf!important;color:#fff!important} .wt-lab{font:700 15px Heebo,Arial,sans-serif;fill:#1d4ed8} .wt-i{font:600 12px "IBM Plex Mono",monospace;fill:#1d4ed8}';
       d.head.appendChild(st);
       S.reports.forEach((r, i) => w.loadText(r.text, r.name, false, i < S.reports.length - 1));
       // wall type and inertia beside the wall on the drawings
