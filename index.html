@@ -67,7 +67,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 <nav class="steps" id="steps" aria-label="שלבים"></nav>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint">Version 2026-12-16 08:51 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint">Version 2026-12-16 08:55 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 
 <style>
@@ -712,7 +712,7 @@ function solve(m) {
   const conds = [m.basePin && 'pinned', m.baseFix && 'fixed'].filter(Boolean); if (!conds.length) conds.push('fixed');
   const cases = [], mSer = { ...m, gE: 1, gQ: 1, gW: 1 };
   const hasSlab = m.s2.slabs.some(sl => sl.on && sl.y > m.base + 1e-6);
-  for (const k of ['s1', 's2']) if (m[k].on && (k === 's1' || hasSlab)) for (const c of conds) {
+  for (const k of ['s2']) if (m[k].on && hasSlab) for (const c of conds) {   // construction stages come from WALLAP only
     const r = solveBeam(m, k, c), sv = solveBeam(mSer, k, c);
     cases.push({ id: k + c[0], sc: k, cond: c, label: (k === 's1' ? 'חפירה עם עוגנים' : 'מצב סופי') + (conds.length > 1 ? (c === 'fixed' ? ' · ריתום' : ' · פרקי') : ''), ...r, svPts: sv.pts });
   }
@@ -790,18 +790,27 @@ function layout(m, rows, g) {
   const refs = [{ y: m.top, name: 'ראש הקיר' }, { y: m.exc, name: 'מפלס החפירה' }, { y: m.toe, name: 'תחתית הקיר' }, ...m.anchors.map((a, k) => ({ y: a.y, name: 'עוגן ' + (k + 1) }))];
   const near = y => refs.map(r => ({ ...r, dist: y - r.y })).sort((p, q) => Math.abs(p.dist) - Math.abs(q.dist))[0];
   const place = a => {
-    const len = a.top - a.bot;
-    let Ls = [...stdA, ...stdM].find(v => v >= len - 1e-6); if (!Ls) Ls = Math.ceil(len);
-    let ex = (Ls - len) / 2, t = a.top + ex, b = a.bot - ex;
-    if (t > yt0) { b -= t - yt0; t = yt0; } if (b < yb0) { t += yb0 - b; b = yb0; } t = Math.min(t, yt0);
-    // reference: the bar end closest to an anchor head / top / excavation / toe, snapped to a round 10 cm
-    const rB = near(b), rT = near(t), useTop = Math.abs(rT.dist) < Math.abs(rB.dist);
-    const r = useTop ? rT : rB, snap = Math.round(r.dist * 10) / 10 - r.dist;
-    const nd = a.need || [b, t], okSnap = v => b + v >= yb0 - 1e-6 && t + v <= yt0 + 1e-6 && b + v <= nd[0] + 1e-6 && t + v >= nd[1] - 1e-6;
-    if (okSnap(snap)) { b += snap; t += snap; } else if (okSnap(snap + (snap > 0 ? -0.1 : 0.1))) { b += snap + (snap > 0 ? -0.1 : 0.1); t += snap + (snap > 0 ? -0.1 : 0.1); }
-    a.top = +t.toFixed(2); a.bot = +b.toFixed(2); a.L = Ls;
-    const e = useTop ? a.top : a.bot, dist = Math.round(Math.abs(e - r.y) * 100);
-    a.ref = { y: r.y, name: r.name, end: useTop ? 'top' : 'bot', dist: dist / 100, text: `${useTop ? 'ראש המוט' : 'תחתית המוט'} ${dist} ס״מ ${e >= r.y ? 'מעל ' : 'מתחת ל'}${r.name}` };
+    const len = a.top - a.bot, nd = a.need || [a.bot, a.top];
+    let Ls0 = stdA.find(v => v >= len - 1e-6); if (!Ls0) Ls0 = Math.ceil(len);
+    const fit = (Ls) => { let ex = (Ls - len) / 2, t = a.top + ex, b = a.bot - ex;
+      if (t > yt0) { b -= t - yt0; t = yt0; } if (b < yb0) { t += yb0 - b; b = yb0; } return [Math.min(t, yt0), b]; };
+    const clear = e => anc.every(y => Math.abs(e - y) >= sc.ancClear - 1e-6);   // no bar end at an anchor head
+    const ok = (b, t) => b >= yb0 - 1e-6 && t <= yt0 + 1e-6 && b <= nd[0] + 1e-6 && t >= nd[1] - 1e-6 && (t >= yt0 - 1e-6 || clear(t)) && (b <= yb0 + 1e-6 || clear(b));
+    // candidates: every reference (anchor head, top, excavation, toe) and both bar ends; round metres, then 50 cm,
+    // with the standard length first and one metre longer only if nothing round fits
+    let pick = null;
+    for (const [Ls, step, cost] of [[Ls0, 1.0, 0], [Ls0, 0.5, 1], [Ls0 + 1, 1.0, 2], [Ls0 + 1, 0.5, 3]]) {
+      if (Ls > Lmx) continue; const [t0, b0] = fit(Ls);
+      for (const r of refs) for (const end of ['top', 'bot']) { const e = end === 'top' ? t0 : b0, dist = e - r.y;
+        for (const v of [Math.round(dist / step) * step - dist, Math.floor(dist / step) * step - dist, Math.ceil(dist / step) * step - dist]) {
+          const t = t0 + v, b = b0 + v; if (!ok(b, t)) continue; const dd = Math.abs(dist + v), sc2 = dd + cost * 0.6 + (Math.abs((dd + 1e-6) % 1) > 0.01 ? 0.3 : 0);   // near reference, round metres, no longer bar
+          if (!pick || sc2 < pick.sc - 1e-6) pick = { t, b, Ls, r, end, dd, sc: sc2 }; } }
+    }
+    if (!pick) { const [t, b] = fit(Ls0); const r = [...refs].sort((p, q) => Math.min(Math.abs(t - p.y), Math.abs(b - p.y)) - Math.min(Math.abs(t - q.y), Math.abs(b - q.y)))[0];
+      pick = { t, b, Ls: Ls0, r, end: Math.abs(t - r.y) < Math.abs(b - r.y) ? 'top' : 'bot' }; }
+    a.top = +pick.t.toFixed(2); a.bot = +pick.b.toFixed(2); a.L = pick.Ls;
+    const useTop = pick.end === 'top', r = pick.r, e = useTop ? a.top : a.bot, dist = Math.round(Math.abs(e - r.y) * 100);
+    a.ref = { y: r.y, name: r.name, end: pick.end, dist: dist / 100, text: dist === 0 ? `${useTop ? 'ראש המוט' : 'תחתית המוט'} ב${r.name}` : `${useTop ? 'ראש המוט' : 'תחתית המוט'} ${dist} ס״מ ${e >= r.y ? 'מעל ' : 'מתחת ל'}${r.name}` };
     if (a.top >= yt0 - 0.01) a.ref = { end: 'top', text: 'עד ראש הברזל (כולל קוץ)', fixed: true }; else if (a.bot <= yb0 + 0.01) a.ref = { end: 'bot', text: 'מתחתית הברזל', fixed: true };
   };
   const regsOver = (req, th) => { const out = []; req.forEach(x => { if (x.v <= th + 1e-6) return; const lr = out[out.length - 1]; if (lr && lr.bot - x.y < 0.051) { lr.bot = x.y; lr.peak = Math.max(lr.peak, x.v); } else out.push({ top: x.y, bot: x.y, peak: x.v }); }); return out; };
@@ -830,13 +839,16 @@ function layout(m, rows, g) {
     if (pile || inRow) for (const r of regsOver(req, best.cb)) {
       let d, n = 1;
       if (pile) { d = best.d; n = Math.ceil((r.peak - best.cb) / abar(d) - 1e-9); }
-      else d = DIAS.find(dd => dd <= dMax1 && best.cb + capS(dd, 0.20) >= Math.min(r.peak, cap1) - 1e-6) || dMax1;
-      const lb = lbOf(d); adds.push({ d, n, sp: pile ? null : 0.20, layer: 1, rt: r.top, rb: r.bot, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
+      let spA = 0.20;
+      if (!pile) { const h = DIAS.find(dd => dd <= dMax1 && best.cb + capS(dd, 0.40) >= Math.min(r.peak, cap1) - 1e-6);   // half the main bars (every other gap) first
+        if (h) { d = h; spA = 0.40; } else d = DIAS.find(dd => dd <= dMax1 && best.cb + capS(dd, 0.20) >= Math.min(r.peak, cap1) - 1e-6) || dMax1; }
+      const lb = lbOf(d); adds.push({ d, n, sp: pile ? null : spA, layer: 1, rt: r.top, rb: r.bot, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
     }
     if (!pile) for (const r of regsOver(req, cap1)) {
       // second layer: smallest steel area that closes the gap, any of Ø16–32 at @20/15/10
       const need = r.peak - cap1; let o = null;
-      for (const d of DIAS) for (const sp of [0.20, 0.15, 0.10]) { const a = capS(d, sp); if (a >= need - 1e-6 && (!o || a < o.a - 1e-6 || (Math.abs(a - o.a) < 1e-6 && sp > o.sp))) o = { d, sp, a }; }
+      if (Math.abs(spMain - 0.15) < 1e-6) { const h = DIAS.find(d => capS(d, 0.30) >= need - 1e-6); if (h) o = { d: h, sp: 0.30, a: capS(h, 0.30) }; }   // half the main bars first
+      if (!o)       { for (const d of DIAS) for (const sp of [0.20, 0.15, 0.10]) { const a = capS(d, sp); if (a >= need - 1e-6 && (!o || a < o.a - 1e-6 || (Math.abs(a - o.a) < 1e-6 && sp > o.sp))) o = { d, sp, a }; } }
       if (!o) { o = { d: 32, sp: 0.10 }; warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: גם שתי שכבות אינן מספיקות במפלס ${r.top.toFixed(2)}. יש להגדיל את החתך.`); }
       const lb = lbOf(o.d); adds.push({ d: o.d, n: 1, sp: o.sp, layer: 2, rt: r.top, rb: r.bot, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
     }
@@ -920,6 +932,8 @@ function stirrups(m, rows, g, L) {
   live.forEach(r => { const s = spFor(d, r) ?? 0.10; const p = z[z.length - 1]; if (p && Math.abs(p.sp - s) < 1e-6) p.bot = r.y; else z.push({ top: r.y, bot: r.y, sp: s }); });
   let ch = true; while (ch && z.length > 1) { ch = false; for (let i = 0; i < z.length; i++) { if (z[i].top - z[i].bot >= 1.5 - 1e-6) continue; const nb = i === 0 ? 1 : i === z.length - 1 ? i - 1 : (z[i - 1].sp <= z[i + 1].sp ? i - 1 : i + 1); const a = Math.min(i, nb); z.splice(a, 2, { top: z[a].top, bot: z[a + 1].bot, sp: Math.min(z[a].sp, z[a + 1].sp) }); ch = true; break; } }
   for (let i = z.length - 1; i > 0; i--) if (Math.abs(z[i].sp - z[i - 1].sp) < 1e-6) { z[i - 1].bot = z[i].bot; z.splice(i, 1); }
+  for (let i = 0; i < z.length - 1; i++) { const y = z[i].bot, k = (m.top - y) / 0.5, yy = z[i].sp < z[i + 1].sp ? m.top - Math.ceil(k - 1e-6) * 0.5 : m.top - Math.floor(k + 1e-6) * 0.5;
+    if (yy > z[i].top - 0.5 + 1e-6 || yy < z[i + 1].bot + 0.5 - 1e-6) continue; z[i].bot = yy; z[i + 1].top = yy; }
   z.forEach(q => { q.d = d; q.top = +q.top.toFixed(2); q.bot = +q.bot.toFixed(2); });
   return { zones: z, d, legs, at: y => (z.find(q => y <= q.top + 1e-9 && y >= q.bot - 1e-9) || {}).sp ?? null };
 }
@@ -1748,7 +1762,7 @@ function tabSet(j) {
     ${sel('sec.bar', sc.bar, 'קוטר ראשי מינימלי Ø', [16, 20, 25, 28, 32].map(v => [v, v]))}${sel('sec.stir', sc.stir, (pile ? 'ספירלה' : 'חישוקים') + ' Ø (מועדף)', (pile ? [8, 10, 12] : [10, 12, 14]).map(v => [v, v]))}${pile ? '' : sel('sec.dMax1', sc.dMax1, 'קוטר תוספת מרבי בשכבה 1 לפני שכבה 2', [16, 20, 25, 28, 32].map(v => [v, 'Ø' + v]))}
     <h3>מצב סופי ועומסים</h3>${sel('s2.K', m.s2.K, 'לחץ עפר', [['K0', 'K0 מהדוח'], ['K05', 'K0 = 0.5'], ['Ka', 'Ka']])}${n('gE', m.gE, 'מקדם עפר (הרס)')}${n('gQ', m.gQ, 'מקדם עומס זמני (הרס)')}${sel('gW', m.gW, 'מקדם מים (הרס)', [[1.25, '1.25'], [1.2, '1.20']])}
     <label>עומס זמני q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>${n('gWallap', m.gWallap, 'מקדם לתוצאות WALLAP (M ו-V)')}
-    <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-setc="s1.on" ${m.s1.on ? 'checked' : ''}> לבדוק גם את מצב החפירה הסופית עם העוגנים (Ka)</label>
+
     <h3>כללי פריסה משרדיים</h3>${pile ? '' : sel('sec.spMain', sc.spMain, 'פסיעת ברזל ראשי', [['auto', 'אוטומטי (20 או 15)'], ['0.2', '@20'], ['0.15', '@15']])}
     ${n('sec.Lmin', sc.Lmin, 'אורך מוט מזערי (מ׳)', 1)}${n('sec.Lmax', sc.Lmax, 'אורך מוט מרבי (מ׳)', 1)}
     ${n('sec.lbF', sc.lbF, 'Lb בקטרים (חפייה = 2Lb)', 5)}${n('sec.ancClear', sc.ancClear, 'חפייה מבית עוגן ± (מ׳)', 0.1)}${n('sec.noSteel', sc.noSteel, 'ללא ברזל בתחתית (מ׳)')}${n('sec.starter', sc.starter, 'קוץ עליון (מ׳)')}
