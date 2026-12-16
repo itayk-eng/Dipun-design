@@ -67,7 +67,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 <nav class="steps" id="steps" aria-label="שלבים"></nav>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint">Version 2026-12-16 08:15 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint">Version 2026-12-16 08:35 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 
 <style>
@@ -100,7 +100,10 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 10px;
 th{font:600 12px/1.3 var(--fb);color:var(--muted);vertical-align:bottom;background:var(--surface)}td.n,th.n{text-align:left;direction:ltr}
 td.txt{white-space:normal;min-width:220px;font-size:13px}
 tr.gov td{background:var(--accent-soft);font-weight:600}tr.bad td{background:color-mix(in srgb,var(--crit) 8%,transparent)}
-.st{font-weight:700}.st.good{color:var(--good)}.st.warn{color:var(--warn)}.st.crit{color:var(--crit)}
+.st{font-weight:700}.st.sy{color:#8a6d00}.st.so{color:#c25e00}.st.sr{color:var(--crit)}
+tr.sev-y td{background:#fffbe0}tr.sev-o td{background:#ffedd9}tr.sev-r td,tr.sev-miss td{background:#ffe1e1}
+:root[data-theme=dark] tr.sev-y td{background:#3a3620}:root[data-theme=dark] tr.sev-o td{background:#43301c}:root[data-theme=dark] tr.sev-r td,:root[data-theme=dark] tr.sev-miss td{background:#4a2323}
+.ack{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:1.5px solid var(--crit);border-radius:var(--r);background:#ffe1e1;color:#5a1010}.ack.on{border-color:var(--good);background:var(--surface)}.st.good{color:var(--good)}.st.warn{color:var(--warn)}.st.crit{color:var(--crit)}
 .pick{display:inline-flex}.pick button{min-height:30px;padding:5px 9px;font-size:12px}
 .slabed{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.slabed input{width:auto;flex:1 1 260px}
 .titleblock{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));border:1px solid var(--ink-2);background:var(--surface);border-radius:2px}
@@ -922,7 +925,7 @@ function readDrawing(tokens, name) {
   titles.sort((a, b) => a.y - b.y);
   const rows = [];
   for (const t of titles) { const r = rows.find(r => Math.abs(r.y - t.y) < 80); if (r) { r.t.push(t); r.y = (r.y * (r.t.length - 1) + t.y) / r.t.length; } else rows.push({ y: t.y, t: [t] }); }
-  const sections = [];
+  const sections = [], rejected = [];
   rows.sort((a, b) => a.y - b.y).forEach((row, ri) => {
     const yTop = ri ? rows[ri - 1].y + 40 : -1e9, yBot = row.y + 20;
     const ts = row.t.sort((a, b) => a.x - b.x);
@@ -930,10 +933,10 @@ function readDrawing(tokens, name) {
       const x0 = i ? (ts[i - 1].x + t.x) / 2 : -1e9, x1 = i < ts.length - 1 ? (t.x + ts[i + 1].x) / 2 : 1e9;
       const tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
       const sec = readSection(tk, t.s);
-      if (sec) { sec.x0 = x0; sec.yTop = yTop; sections.push(sec); }
+      if (sec) { sec.x0 = x0; sec.yTop = yTop; sections.push(sec); } else rejected.push(t.s);
     });
   });
-  return { name, sections };
+  return { name, sections, rejected };
 }
 function readSection(tk, title) {
   const lv = tk.filter(q => LEVEL_RE.test(q.s)).map(q => ({ v: +q.s.match(LEVEL_RE)[1], y: q.y, x: q.x, par: /^\(/.test(q.s) }));
@@ -944,6 +947,11 @@ function readSection(tk, title) {
   const syy = main.reduce((a, l) => a + l.y * l.y, 0), syv = main.reduce((a, l) => a + l.y * l.v, 0);
   const slope = (n * syv - sy * sv) / (n * syy - sy * sy), icpt = (sv - slope * sy) / n;
   const elevAt = y => icpt + slope * y;
+  // a real section has its level labels on one vertical scale: higher levels higher on the sheet, a sane drawing
+  // scale, and every label sitting on the fitted line. Floor plans carry level tags too, but scattered, so they fail here.
+  if (main.length < 3 || !(slope < 0)) return null;
+  const ptm = 1 / Math.abs(slope), res = Math.max(...main.map(l => Math.abs(elevAt(l.y) - l.v)));
+  if (ptm < 5 || ptm > 300 || res > 0.25 || Math.max(...main.map(l => l.v)) - Math.min(...main.map(l => l.v)) < 3) return null;
   const top = Math.max(...main.map(l => l.v)), toe = Math.min(...main.map(l => l.v));
   // anchors: an angle mark (17°) near each anchor head; the anchor level is the nearest level label just above it
   const angles = tk.filter(q => /^\d{1,2}(\.\d)?°$/.test(q.s));
@@ -1056,7 +1064,7 @@ function addReport(text, name, bytes) {
   S.reports.push({ id, name, R, m0, runId: R.meta.runId || name, bytes, text });
   return '';
 }
-function addDrawing(tokens, name) { const d = readDrawing(tokens, name); if (!d.sections.length) return `${esc(name)}: לא נמצאו חתכים בתכנית.`; d.id = 'd' + (S.nid = (S.nid || 0) + 1); S.drawings.push(d); return ''; }
+function addDrawing(tokens, name) { const d = readDrawing(tokens, name); if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.rejected.length) S.notes = (S.notes || []).concat(`${name}: ${d.rejected.length} כותרות (${d.rejected.slice(0, 6).join(', ')}) לא זוהו כחתך ולא נכללו.`); d.id = 'd' + (S.nid = (S.nid || 0) + 1); S.drawings.push(d); return ''; }
 async function openFiles(files) {
   const msgs = []; showMsg('קורא קבצים…', 'ok');
   S.seen = S.seen || new Set();
@@ -1071,6 +1079,7 @@ async function openFiles(files) {
       else { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (r) msgs.push(r); else { S.seen.add(key); S.reports.at(-1).key = key; } }
     } catch (e) { msgs.push(`${esc(f.name)}: לא ניתן לקרוא (${esc(e.message || e)}).`); }
   }
+  msgs.push(...(S.notes || []).map(esc)); S.notes = [];
   for (const k in S.assign) if (!S.assign[k]) delete S.assign[k];
   autoAssign(); showMsg(msgs.join('<br>'), 'crit'); render();
 }
@@ -1122,24 +1131,39 @@ function makeJobs() {
   S.jobs = jobs; S.cur = Math.min(S.cur, Math.max(0, jobs.length - 1));
 }
 // rows of the pre-calculation check
+// severity: ok · y = conservative difference (WALLAP is on the safe side) · o = check now · r = critical · miss
+const SEV = { ok: 0, y: 1, o: 2, r: 3, miss: 3 };
+const worst = a => a.reduce((p, c) => SEV[c] > SEV[p] ? c : p, 'ok');
 function checks(j) {
-  const w = j.rep.m0, d = j.sec, u = U(), out = [];
-  const lv = (key, label, wv, dv, note) => { const diff = dv == null || wv == null ? null : wv - dv; const st = dv == null ? 'miss' : Math.abs(diff) <= 0.05 ? 'ok' : 'warn'; out.push({ key, label, w: el(wv), d: el(dv), diff: diff == null ? '' : (diff > 0 ? '+' : '') + diff.toFixed(2), st, note: st === 'warn' ? note(diff) : st === 'miss' ? 'לא נמצא בתכנית' : '' }); };
-  lv('top', 'ראש קיר', w.top, d?.top, x => `ראש הקיר ב-WALLAP ${x > 0 ? 'גבוה' : 'נמוך'} ב-${Math.abs(x).toFixed(2)} מ׳ מהתכנית`);
-  lv('gl', 'פני קרקע בצד הקרקע', w.gl, d?.gl, x => x > 0 ? `גובה הקרקע ב-WALLAP גבוה מהקיים ב-${x.toFixed(2)} מ׳` : `גובה הקרקע ב-WALLAP נמוך מהקיים ב-${(-x).toFixed(2)} מ׳ (לא שמרני)`);
-  lv('exc', 'מפלס חפירה (סמך תחתון)', w.exc, d?.exc, x => x > 0 ? `החפירה ב-WALLAP רדודה ב-${x.toFixed(2)} מ׳ מהתכנית (לא שמרני)` : `החפירה ב-WALLAP עמוקה ב-${(-x).toFixed(2)} מ׳ מהתכנית`);
-  lv('toe', 'תחתית קיר', w.toe, d?.toe, x => `תחתית הקיר ב-WALLAP ${x > 0 ? 'גבוהה' : 'נמוכה'} ב-${Math.abs(x).toFixed(2)} מ׳ מהתכנית`);
-  const wa = w.anchors, da = d ? d.anchors : [];
-  const n = Math.max(wa.length, da.length); let bad = 0; const det = [];
-  for (let i = 0; i < n; i++) {
-    const a = wa[i], b = da[i]; const ang = b?.incl ?? a?.incl ?? 0; const T = a ? Math.round(Math.max(a.H / Math.cos(a.incl * Math.PI / 180), a.H / Math.cos(ang * Math.PI / 180)) / GW) * GW : null;   // along the anchor axis, the worse of the two angles, whole tonnes
-    const issues = [];
-    if (!a) issues.push('חסר ב-WALLAP'); else if (!b) issues.push('חסר בתכנית');
-    else { if (Math.abs(a.y - b.y) > 0.05) issues.push(`מפלס ${a.y > b.y ? 'גבוה' : 'נמוך'} ב-${Math.abs(a.y - b.y).toFixed(2)} מ׳`); if (b.incl != null && Math.abs(a.incl - b.incl) > 0.5) issues.push(`זווית ב-WALLAP ${a.incl}°, בתכנית ${b.incl}°. הכוח בציר העוגן לפי המחמיר מבין השתיים (${Math.max(a.incl, b.incl)}°); הזווית בשרטוט מהתכנית`); if (b.T != null && Math.abs(T / GW - b.T) / b.T > 0.1) issues.push(`כוח ${fx(T / GW)} t/m מול ${b.T} t/m בתכנית`); }
-    if (issues.length) bad++;
-    det.push({ i: i + 1, w: a ? `${el(a.y)} · ${a.incl}° · H ${fu(a.H)} → T ${Math.round(T / GW)} t/m` : '–', d: b ? `${el(b.y)}${b.guess ? '?' : ''} · ${b.incl ?? '?'}° · ${b.T != null ? b.T + ' t/m' : '?'}` : '–', st: issues.length ? 'warn' : 'ok', note: issues.join('; ') });
+  const w = j.rep.m0, d = j.sec, out = [], T5 = 0.05;
+  const row = (key, label, wv, dv, judge) => { const diff = dv == null || wv == null ? null : wv - dv;
+    const [st, note] = dv == null ? ['miss', 'לא נמצא בתכנית'] : Math.abs(diff) <= T5 ? ['ok', ''] : judge(diff);
+    out.push({ key, label, w: el(wv), d: el(dv), diff: diff == null ? '' : (diff > 0 ? '+' : '') + diff.toFixed(2), st, note }); };
+  const m2 = x => Math.abs(x).toFixed(2);
+  row('top', 'ראש קיר', w.top, d?.top, x => x > 0 ? ['y', `ראש הקיר ב-WALLAP גבוה ב-${m2(x)} מ׳ מהתכנית: החמרה`] : ['r', `ראש הקיר ב-WALLAP נמוך ב-${m2(x)} מ׳ מהתכנית: הקיר בפועל גבוה ממה שנבדק`]);
+  row('gl', 'פני קרקע בצד הקרקע', w.gl, d?.gl, x => x > 0 ? ['y', `הקרקע ב-WALLAP גבוהה ב-${m2(x)} מ׳ מהתכנית: החמרה (לטובה)`] : ['r', `הקרקע בתכנית גבוהה ב-${m2(x)} מ׳ מ-WALLAP: היועץ בדק פחות קרקע מהקיים`]);
+  row('exc', 'מפלס חפירה (סמך תחתון)', w.exc, d?.exc, x => x < 0 ? ['y', `החפירה ב-WALLAP עמוקה ב-${m2(x)} מ׳ מהתכנית: החמרה`] : ['r', `החפירה ב-WALLAP רדודה ב-${m2(x)} מ׳ מהתכנית: היועץ בדק חפירה קטנה מהקיים`]);
+  // embedment below the excavation: the consultant's is the minimum required
+  const eW = w.exc - w.toe, eD = d && d.toe != null ? (d.exc ?? w.exc) - d.toe : null;
+  row('toe', 'תחתית קיר · הטמנה', w.toe, d?.toe, x => eD != null && eD < eW - T5 ? ['o', `הטמנה אצל היועץ ${eW.toFixed(2)} מ׳ (חובה), בתכנית ${eD.toFixed(2)} מ׳ בלבד. נדרש לבחון מיד`] : ['y', `הקיר בתכנית ${x > 0 ? 'עמוק' : 'רדוד'} ב-${m2(x)} מ׳ מ-WALLAP; ההטמנה בתכנית ${eD != null ? eD.toFixed(2) : '?'} מ׳ ≥ ${eW.toFixed(2)} מ׳ הנדרשים`]);
+  const wa = w.anchors, da = d ? d.anchors : [], cnt = d && wa.length !== da.length;
+  // pair by level: equal counts pair in order; otherwise each WALLAP anchor takes the nearest free drawing anchor within 1 m
+  let pairs;
+  if (!cnt) pairs = Array.from({ length: Math.max(wa.length, da.length) }, (_, i) => [wa[i], da[i]]);
+  else { const free = new Set(da.map((_, i) => i)); pairs = wa.map(a => { const k = [...free].sort((p, q) => Math.abs(da[p].y - a.y) - Math.abs(da[q].y - a.y))[0]; if (k != null && Math.abs(da[k].y - a.y) <= 1.0) { free.delete(k); return [a, da[k]]; } return [a, null]; });
+    for (const k of free) pairs.push([null, da[k]]); pairs.sort((p, q) => (q[0] || q[1]).y - (p[0] || p[1]).y); }
+  const det = [];
+  for (let i = 0; i < pairs.length; i++) {
+    const [a, b] = pairs[i]; const ang = b?.incl ?? a?.incl ?? 0; const T = a ? Math.round(Math.max(a.H / Math.cos(a.incl * Math.PI / 180), a.H / Math.cos(ang * Math.PI / 180)) / GW) * GW : null;   // along the anchor axis, the worse of the two angles, whole tonnes
+    const iss = [], sv = [];
+    if (!a) { iss.push('חסר ב-WALLAP'); sv.push('r'); } else if (!b) { if (d) { iss.push('חסר בתכנית'); sv.push('r'); } }
+    else { const dy = Math.abs(a.y - b.y);
+      if (dy > T5) { iss.push(`מפלס ${a.y > b.y ? 'גבוה' : 'נמוך'} ב-${(dy * 100).toFixed(0)} ס״מ מהתכנית`); sv.push(dy <= 0.20 + 1e-9 ? 'y' : dy <= 0.40 + 1e-9 ? 'o' : 'r'); }
+      if (b.incl != null && Math.abs(a.incl - b.incl) > 0.5) { iss.push(`זווית ב-WALLAP ${a.incl}°, בתכנית ${b.incl}°. הכוח בציר העוגן לפי המחמיר (${Math.max(a.incl, b.incl)}°)`); sv.push('y'); } }
+    det.push({ i: i + 1, w: a ? `${el(a.y)} · ${a.incl}° · H ${fu(a.H)} → T ${Math.round(T / GW)} t/m` : '–', d: b ? `${el(b.y)}${b.guess ? '?' : ''} · ${b.incl ?? '?'}° · ${b.T != null ? b.T + ' t/m' : '?'}` : '–', st: worst(sv), note: iss.join('; ') });
   }
-  out.push({ key: 'anch', label: `עוגנים (${wa.length} ב-WALLAP, ${d ? da.length : '–'} בתכנית)`, w: '', d: '', diff: '', st: !d ? 'miss' : bad ? 'warn' : 'ok', note: d && wa.length !== da.length ? `⚠ מספר העוגנים שונה: ${wa.length} ב-WALLAP מול ${da.length} בתכנית. סתירה שיש לברר; יסומן בשרטוט.` : bad ? `${bad} עוגנים עם אי-התאמה` : '', det });
+  const ast = !d ? 'miss' : cnt ? 'r' : worst(det.map(x => x.st));
+  out.push({ key: 'anch', label: `עוגנים (${wa.length} ב-WALLAP, ${d ? da.length : '–'} בתכנית)`, w: '', d: '', diff: '', st: ast, note: cnt ? `מספר העוגנים שונה: ${wa.length} ב-WALLAP מול ${da.length} בתכנית. אין התאמה בין הדוח לחתך; נדרש אישור מהנדס למטה.` : ast !== 'ok' ? 'הפרשי מפלס: עד 20 ס״מ צהוב · 20–40 ס״מ כתום · מעל 40 ס״מ אדום' : '', det, cnt });
   return out;
 }
 function buildJobModel(j) {
@@ -1343,21 +1367,24 @@ function stepAssign() {
 const nAssigned = () => S.drawings.length ? allSecs().filter(o => S.assign[o.key] && S.reports.some(r => r.id === S.assign[o.key])).length : S.reports.length;
 // ---------- step 3: pre-calculation check
 function stepCheck() {
-  const stc = { ok: ['good', '✓ תואם'], warn: ['warn', '⚠ אי-התאמה'], miss: ['crit', '— חסר'] };
+  const stc = { ok: ['good', '✓ תואם'], y: ['sy', 'החמרה (לטובה)'], o: ['so', 'לבחון מיד'], r: ['sr', 'קריטי'], miss: ['sr', '— חסר'] };
   const out = S.jobs.map((j, ji) => {
     const rows = checks(j), nW = rows.filter(r => r.st !== 'ok').length;
     const pick = (r) => r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
-    const body = rows.map(r => `<tr class="${r.st === 'ok' ? '' : 'bad'}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
-      + (r.det ? r.det.map(d => `<tr class="sub"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${d.st === 'ok' ? '✓' : '⚠'}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
+    const body = rows.map(r => `<tr class="sev-${r.st}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
+      + (r.det ? r.det.map(d => `<tr class="sub sev-${d.st}"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${stc[d.st][1]}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
       <div class="tscroll"><table><thead><tr><th>סעיף</th><th class="n">WALLAP</th><th class="n">תכנית</th><th class="n">הפרש</th><th>מצב</th><th>הערה</th><th>לחישוב</th></tr></thead><tbody>${body}</tbody></table></div>
       <h3 style="margin:14px 0 6px">תקרות עתידיות (סמכים במצב הסופי)</h3>
       <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.slabFrom === 'drawing' && j.rep.m0.props.length ? `<span class="hint" style="width:100%">ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
       ${j.slabs.length ? '' : '<p class="msg crit" style="margin-top:8px">לא הוגדרו תקרות. בלי תקרות המצב הסופי לא יחושב, והתכן יהיה לפי WALLAP בלבד.</p>'}
+      ${rows.find(r => r.cnt) ? `<label class="chk ack ${j.ack ? 'on' : ''}"><input type="checkbox" data-ack="${ji}" ${j.ack ? 'checked' : ''}> <b>ידוע לי שמספר העוגנים ב-WALLAP שונה מהחתך, ושאין התאמה מלאה בין הדוח לחתך ${esc(j.title)}.</b> החישוב ימשיך לפי עוגני WALLAP, והשרטוט יסומן ⚠.</label>` : ''}
       ${j.sec && j.sec.bars.length ? `<p class="hint" style="margin-top:8px">ברזל שמופיע כבר בתכנית: ${esc(j.sec.bars.join(', '))}</p>` : ''}
     </div>`;
   }).join('');
-  return (out || '<div class="panel">אין חתכים לבדיקה.</div>') + `<div class="footer"><button type="button" data-go="3">חזרה</button><span class="hint">סימון "תכנית" או "WALLAP" קובע מאיזה מקור נלקח כל ערך לחישוב.</span><button type="button" class="primary" data-run>אישור והרצת חישוב</button></div>`;
+  const needAck = S.jobs.some(j => !j.ack && checks(j).some(r => r.cnt));
+  const legend = `<div class="msg ok" style="display:flex;flex-wrap:wrap;gap:6px 18px"><b>מקרא:</b><span class="st sy">■ צהוב · החמרה (WALLAP בצד הבטוח)</span><span class="st so">■ כתום · לא טוב, לבחון מיד</span><span class="st sr">■ אדום · קריטי</span><span class="hint">עוגנים: הפרש מפלס עד 20 ס״מ צהוב, 20–40 כתום, מעל 40 אדום</span></div>`;
+  return legend + (out || '<div class="panel">אין חתכים לבדיקה.</div>') + `<div class="footer"><button type="button" data-go="3">חזרה</button><span class="hint">סימון "תכנית" או "WALLAP" קובע מאיזה מקור נלקח כל ערך לחישוב.</span>${needAck ? `<span class="hint" style="color:var(--crit)">יש לאשר את אי-ההתאמה בעוגנים לפני החישוב</span>` : ''}<button type="button" class="primary" data-run ${needAck ? 'disabled' : ''}>אישור והרצת חישוב</button></div>`;
 }
 
 // ---------- step 4: results
@@ -1577,16 +1604,50 @@ function exportSheet(j, scale) {
   const st = sol.stir.zones.map(z => `<tr><td>Ø${z.d}@${cmS(z.sp)}</td><td>${el(z.top)}</td><td>${el(z.bot)}</td><td>${Lcm(z.top - z.bot)}</td></tr>`).join('');
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n');
   const w = window.open('', '_blank'); if (!w) { showMsg('הדפדפן חסם את חלון הייצוא. אפשר חלונות קופצים לאתר ונסה שוב.', 'crit'); return; }
+  const inner = svg.replace(/^<svg[^>]*>|<\/svg>$/g, ''), pile = m.sec.type === 'pile';
   w.document.write(`<!DOCTYPE html><html lang="he" dir="rtl" data-theme="light"><head><meta charset="utf-8"><title>${esc(j.title)} · 1:${scale}</title><style>${css}
-    body{background:#fff;padding:0}@page{size:auto;margin:10mm}.sh{display:flex;gap:10mm;align-items:flex-start;direction:ltr}.sh svg{flex:none}.tb{direction:rtl;font:12px var(--fb);min-width:90mm}
-    .tb table{font-size:11px}.tb th,.tb td{padding:3px 6px;border-bottom:1px solid #ccc}.tb h2{font-size:16px;margin:0 0 4px}.tb h3{font-size:13px;margin:10px 0 4px}</style></head><body>
-    <div class="sh"><svg width="${560}" height="${H}" viewBox="0 0 560 ${H}" style="font-family:var(--fm);font-size:10px">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
-    <div class="tb"><h2>חתך ${esc(j.title)} · קנה מידה 1:${scale}</h2><p style="margin:0">WALLAP ${esc(j.rep.runId)} · ${m.sec.type === 'pile' ? `כלונסאות Ø${Math.round(m.sec.D * 100)} @ ${m.sec.s}` : `קיר סלארי ${Math.round(m.sec.h * 100)}`} · B${m.sec.fck} · ${m.sec.fyk === 500 ? 'פ500W' : 'פ400'} · כיסוי ${(m.sec.cover * 100).toFixed(1)} ס״מ</p>
-    <p style="margin:2px 0 0">תכן בהרס: עפר ×${m.gE}, זמני ×${m.gQ}, מים ×${m.gW}, WALLAP ×${m.gWallap}. סדיקה בשירות, w<sub>k</sub> ≤ ${m.sec.wkLim} מ״מ.</p>
-    <h3>רשימת ברזל</h3><table><thead><tr><th>סימון</th><th>מוט</th><th>L</th><th>ממפלס</th><th>עד</th><th>מיקום</th></tr></thead><tbody>${rows}</tbody></table>
-    <h3>${m.sec.type === 'pile' ? 'ספירלה' : `חישוקים · ${sol.stir.legs} רגליים למטר`}</h3><table><thead><tr><th>חישוק</th><th>ממפלס</th><th>עד</th><th>אורך</th></tr></thead><tbody>${st}</tbody></table>
-    <p style="color:#777;margin-top:8px">${new Date().toLocaleDateString('he-IL')} · מידות במטרים, אורכי מוטות בס״מ</p></div></div>
-    <script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
+    html,body{background:#fff;padding:0;margin:0}
+    .sh3{display:grid;grid-template-columns:64mm auto 56mm;gap:5mm;align-items:start;justify-content:center;padding:0}
+    .col{font:11px var(--fb);color:#222}.col h2{font-size:17px;margin:0 0 3px}.col h3{font-size:12.5px;margin:12px 0 4px;border-bottom:1.5px solid #222;padding-bottom:2px}
+    .col table{width:100%;border-collapse:collapse;font-size:10.5px}.col th,.col td{padding:2.5px 4px;border-bottom:.6px solid #bbb;text-align:start;white-space:nowrap}.col td.r{white-space:normal}
+    .mid{display:flex;flex-direction:column;align-items:center;gap:4mm;direction:ltr}.mid svg{display:block;overflow:visible}
+    .sbar{display:flex;align-items:center;gap:6px;font:10px var(--fm)}.sbar i{display:block;height:4px;border:1px solid #222;background:linear-gradient(90deg,#222 50%,#fff 50%)}
+    .tb3{border:1.5px solid #222;padding:6px 8px;margin-bottom:6px}.tb3 .big{font:700 20px var(--fb)}.k{color:#666}
+    .lg{display:grid;gap:3px;font-size:10.5px}.lg span{display:flex;gap:6px;align-items:center}.lg i{width:18px;height:0;border-top:2.5px solid}
+    @media print{.noprint{display:none}}</style></head><body>
+    <div class="sh3">
+      <div class="col">
+        <div class="tb3"><div class="k">חתך</div><div class="big">${esc(j.title)}</div><div>קנה מידה <b>1:${scale}</b></div></div>
+        <div>WALLAP ${esc(j.rep.runId)}</div>
+        <div>${pile ? `כלונסאות Ø${Math.round(m.sec.D * 100)} @ ${m.sec.s} מ׳` : `קיר סלארי ${Math.round(m.sec.h * 100)} ס״מ`} · B${m.sec.fck} · ${m.sec.fyk === 500 ? 'פ500W' : 'פ400'} · כיסוי ${(m.sec.cover * 100).toFixed(1)} ס״מ</div>
+        <div>ראש ${el(m.top)} · חפירה ${el(m.exc)} · תחתית ${el(m.toe)}</div>
+        <h3>רשימת ברזל</h3><table><thead><tr><th>סימון</th><th>מוט</th><th>L</th><th>ממפלס</th><th>עד</th></tr></thead><tbody>${barList(j).map(b => `<tr><td>${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}</td><td>${pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td>${Lcm(b.L)}</td><td>${el(b.bot)}</td><td>${el(b.top)}</td></tr><tr><td></td><td class="r k" colspan="4">${esc(b.ref)}</td></tr>`).join('')}</tbody></table>
+      </div>
+      <div class="mid"><svg id="sec" xmlns="http://www.w3.org/2000/svg" width="560" height="${H}" style="font-family:var(--fm);font-size:10px"><g id="all">${inner}</g></svg>
+        <div class="sbar"><i style="width:${k.toFixed(2)}px"></i>1 מ׳ · 1:${scale}</div></div>
+      <div class="col">
+        <h3>${pile ? 'ספירלה' : `חישוקים · ${sol.stir.legs} רגליים למטר`}</h3><table><thead><tr><th>חישוק</th><th>ממפלס</th><th>עד</th><th>אורך</th></tr></thead><tbody>${sol.stir.zones.map(z => `<tr><td>Ø${z.d}@${cmS(z.sp)}</td><td>${el(z.top)}</td><td>${el(z.bot)}</td><td>${Lcm(z.top - z.bot)}</td></tr>`).join('')}</tbody></table>
+        <h3>מקרא</h3><div class="lg"><span><i style="border-color:var(--bout)"></i>ב.ח · ברזל חוץ, לכיוון האדמה</span><span><i style="border-color:var(--bin)"></i>ב.פ · ברזל פנים, לכיוון המגרש</span><span><i style="border-color:#555;border-top-style:dashed"></i>ש.2 · שכבה שנייה</span></div>
+        <h3>הערות</h3><div>תכן בהרס: עפר ×${m.gE}, זמני ×${m.gQ}, מים ×${m.gW}, WALLAP ×${m.gWallap}.<br>סדיקה בשירות, w<sub>k</sub> ≤ ${m.sec.wkLim} מ״מ.<br>חפיות 2Lb מחוץ לראשי העוגנים.<br>מידות במטרים, אורכי מוטות בס״מ.</div>
+        <p class="k" style="margin-top:10px">${new Date().toLocaleDateString('he-IL')}</p>
+      </div>
+    </div>
+    <script>
+    window.onload = () => {
+      // fit the drawing to its own content, keeping 1 CSS px = 1/96 in so the scale stays true
+      const s = document.getElementById('sec'), bb = document.getElementById('all').getBBox(), p = 6;
+      const W = bb.width + 2 * p, H = bb.height + 2 * p;
+      s.setAttribute('viewBox', (bb.x - p) + ' ' + (bb.y - p) + ' ' + W + ' ' + H); s.setAttribute('width', W); s.setAttribute('height', H);
+      // the smallest ISO sheet that holds the whole sheet at this scale
+      const mm = v => v * 25.4 / 96, needW = 64 + 56 + 10 + mm(W) + 14, needH = Math.max(mm(H) + 30, 150);
+      const iso = [[210, 297, 'A4'], [297, 420, 'A3'], [420, 594, 'A2'], [594, 841, 'A1'], [841, 1189, 'A0']];
+      let pick = null; for (const [a, b, n] of iso) { if (a >= needW && b >= needH) { pick = [a, b, n]; break; } if (b >= needW && a >= needH) { pick = [b, a, n]; break; } }
+      pick = pick || [Math.ceil(needW), Math.ceil(needH), ''];
+      const st = document.createElement('style'); st.textContent = '@page{size:' + pick[0] + 'mm ' + pick[1] + 'mm;margin:6mm}'; document.head.appendChild(st);
+      document.title += pick[2] ? ' · ' + pick[2] : '';
+      setTimeout(() => print(), 300);
+    };
+    <\/script></body></html>`);
   w.document.close();
 }
 function exportBar(j) {
@@ -1718,6 +1779,7 @@ app.addEventListener('change', ev => {
   if (t.dataset.as) { S.assign[t.dataset.as] = t.value || null; render(); return; }
   if (t.dataset.slabs != null) { const j = S.jobs[+t.dataset.slabs]; j.slabs = listOf(t.value.replace(/\+/g, '')).sort((a, b) => b - a); resetJob(j); render(); return; }
   if (t.dataset.wk) { const j = curJob(); keepOver(j, 'sec.wkLim', +t.dataset.wk); resetJob(j); render(); return; }
+  if ('ack' in t.dataset) { S.jobs[+t.dataset.ack].ack = t.checked; render(); return; }
   if ('crackon' in t.dataset) { const j = curJob(); keepOver(j, 'sec.crackOn', t.checked); resetJob(j); render(); return; }
   if (t.dataset.chk) { const j = curJob(); (j.checks = j.checks || {})[t.dataset.chk] = t.checked; return; }
   if (t.dataset.setc) { const j = curJob(); keepOver(j, t.dataset.setc, t.checked); resetJob(j); render(); return; }
