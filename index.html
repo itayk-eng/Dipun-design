@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 15:33 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-16 16:01 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1391,11 +1391,15 @@ async function openFiles(files) {
       const tk = await pdfTokens(lib, buf.slice());
       // a drawing may mention WALLAP or struts in its notes: read it as a drawing first whenever it looks like one, and
       // fall back to a report only when no section is found
-      const looksW = tk.some(t => /WALLAP/i.test(t.s)) && tk.filter(t => /^(Stage|Summary|Strut|Run)$/i.test(t.s)).length > 3;
-      const looksD = isDrawingText(tk); let dErr = null;
+      // a WALLAP report says so in its page header (program name, GEOSOLVE licence, Run ID): read it as a report first.
+      // Its graph pages carry elevation axes that could pass for a section, so the drawing test comes only after.
+      const txt = tk.slice(0, 4000).map(t => t.s).join(' ');
+      const looksW = /WALLAP/i.test(txt) && /GEOSOLVE|Run\s*ID|filename\/Run|Stage\s*No/i.test(txt);
+      if (looksW) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } }
+      const looksD = !looksW && isDrawingText(tk); let dErr = null;
       if (looksD) { const r = addDrawing(tk, f.name); if (!r) { S.seen.add(key); S.drawings.at(-1).key = key; await findSlabs(lib, buf.slice(), S.drawings.at(-1)); continue; } dErr = r; }
       let wErr = null;
-      if (!looksD || looksW || tk.some(t => /WALLAP/i.test(t.s))) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } wErr = r; }
+      if (!looksW && (!looksD || tk.some(t => /WALLAP/i.test(t.s)))) { const t = await pdfToText(lib, buf.slice()); const r = addReport(t, f.name, buf.slice()); if (!r) { S.seen.add(key); S.reports.at(-1).key = key; continue; } wErr = r; }
       msgs.push(dErr || diagnose(tk, f.name) || wErr);
     } catch (e) { msgs.push(`${esc(f.name)}: לא ניתן לקרוא (${esc(e.message || e)}).`); }
   }
