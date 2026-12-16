@@ -67,7 +67,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 <nav class="steps" id="steps" aria-label="שלבים"></nav>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint">Version 2026-12-16 08:48 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint">Version 2026-12-16 08:51 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 
 <style>
@@ -797,7 +797,8 @@ function layout(m, rows, g) {
     // reference: the bar end closest to an anchor head / top / excavation / toe, snapped to a round 10 cm
     const rB = near(b), rT = near(t), useTop = Math.abs(rT.dist) < Math.abs(rB.dist);
     const r = useTop ? rT : rB, snap = Math.round(r.dist * 10) / 10 - r.dist;
-    if (b + snap >= yb0 - 1e-6 && t + snap <= yt0 + 1e-6) { b += snap; t += snap; }
+    const nd = a.need || [b, t], okSnap = v => b + v >= yb0 - 1e-6 && t + v <= yt0 + 1e-6 && b + v <= nd[0] + 1e-6 && t + v >= nd[1] - 1e-6;
+    if (okSnap(snap)) { b += snap; t += snap; } else if (okSnap(snap + (snap > 0 ? -0.1 : 0.1))) { b += snap + (snap > 0 ? -0.1 : 0.1); t += snap + (snap > 0 ? -0.1 : 0.1); }
     a.top = +t.toFixed(2); a.bot = +b.toFixed(2); a.L = Ls;
     const e = useTop ? a.top : a.bot, dist = Math.round(Math.abs(e - r.y) * 100);
     a.ref = { y: r.y, name: r.name, end: useTop ? 'top' : 'bot', dist: dist / 100, text: `${useTop ? 'ראש המוט' : 'תחתית המוט'} ${dist} ס״מ ${e >= r.y ? 'מעל ' : 'מתחת ל'}${r.name}` };
@@ -830,25 +831,26 @@ function layout(m, rows, g) {
       let d, n = 1;
       if (pile) { d = best.d; n = Math.ceil((r.peak - best.cb) / abar(d) - 1e-9); }
       else d = DIAS.find(dd => dd <= dMax1 && best.cb + capS(dd, 0.20) >= Math.min(r.peak, cap1) - 1e-6) || dMax1;
-      const lb = lbOf(d); adds.push({ d, n, sp: pile ? null : 0.20, layer: 1, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
+      const lb = lbOf(d); adds.push({ d, n, sp: pile ? null : 0.20, layer: 1, rt: r.top, rb: r.bot, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
     }
     if (!pile) for (const r of regsOver(req, cap1)) {
       // second layer: smallest steel area that closes the gap, any of Ø16–32 at @20/15/10
       const need = r.peak - cap1; let o = null;
       for (const d of DIAS) for (const sp of [0.20, 0.15, 0.10]) { const a = capS(d, sp); if (a >= need - 1e-6 && (!o || a < o.a - 1e-6 || (Math.abs(a - o.a) < 1e-6 && sp > o.sp))) o = { d, sp, a }; }
       if (!o) { o = { d: 32, sp: 0.10 }; warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: גם שתי שכבות אינן מספיקות במפלס ${r.top.toFixed(2)}. יש להגדיל את החתך.`); }
-      const lb = lbOf(o.d); adds.push({ d: o.d, n: 1, sp: o.sp, layer: 2, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
+      const lb = lbOf(o.d); adds.push({ d: o.d, n: 1, sp: o.sp, layer: 2, rt: r.top, rb: r.bot, top: Math.min(yt0, r.top + shift + lb), bot: Math.max(yb0, r.bot - shift - lb), peak: r.peak });
     }
     adds.sort((a, b) => a.layer - b.layer || b.top - a.top);
+    const ends = a => { const lb = lbOf(a.d); a.top = Math.min(yt0, Math.max(a.top, a.rt + shift + lb)); a.bot = Math.max(yb0, Math.min(a.bot, a.rb - shift - lb)); return a; };
     const mg = [];
-    for (const a of adds) { const p = mg[mg.length - 1]; if (p && p.layer === a.layer && p.bot - a.top < 1.0) { p.bot = Math.min(p.bot, a.bot); if (cap(a) > cap(p)) { p.d = a.d; p.sp = a.sp; } p.n = Math.max(p.n, a.n); p.peak = Math.max(p.peak, a.peak); } else mg.push({ ...a }); }
+    for (const a of adds) { const p = mg[mg.length - 1]; if (p && p.layer === a.layer && p.bot - a.top < 1.0) { p.bot = Math.min(p.bot, a.bot); p.rb = Math.min(p.rb, a.rb); p.rt = Math.max(p.rt, a.rt); if (cap(a) > cap(p)) { p.d = a.d; p.sp = a.sp; } ends(p); p.n = Math.max(p.n, a.n); p.peak = Math.max(p.peak, a.peak); } else mg.push({ ...a }); }
     // extra bars longer than the longest bar are split into pieces lapped 2Lb, like the main bars
     for (let k = mg.length - 1; k >= 0; k--) { const a = mg[k]; if (a.top - a.bot <= Math.max(...stdM) + 1e-6) continue;
       const pcs = splitMain(a.top - a.bot, lapOf(a.d), stdM, a.bot, hitsAnchor).list.map(p => ({ ...a, bot: p.bot, top: Math.min(p.top, a.top + 0.5), lapped: true }));
       mg.splice(k, 1, ...pcs); }
     mg.forEach(a => { a.need = [a.bot, a.top]; place(a); });
     for (let k = 1; k < mg.length; k++) { const p = mg[k - 1], a = mg[k];
-      if (p.layer === a.layer && p.bot < a.top - 1e-6 && !(p.lapped && a.lapped)) { const nb = { ...(cap(a) > cap(p) ? a : p), n: Math.max(p.n, a.n), top: Math.max(p.need[1], a.need[1]), bot: Math.min(p.need[0], a.need[0]) };
+      if (p.layer === a.layer && p.bot < a.top - 1e-6 && !(p.lapped && a.lapped)) { const nb = ends({ ...(cap(a) > cap(p) ? a : p), n: Math.max(p.n, a.n), rt: Math.max(p.rt, a.rt), rb: Math.min(p.rb, a.rb), top: Math.max(p.need[1], a.need[1]), bot: Math.min(p.need[0], a.need[0]) });
         if (nb.top - nb.bot <= Math.max(...stdM) + 1e-6) { nb.need = [nb.bot, nb.top]; place(nb); mg.splice(k - 1, 2, nb); k--; } } }
     if (mg.some(a => a.L > Math.max(...stdM))) warn.push('תוספת ברזל ארוכה מאורך מוט סטנדרטי. יש לפצל בחפייה.');
     const F = { d: best.d, n: best.n, sp: pile ? null : spMain, cb: best.cb, lap, pieces: pieces.list, adds: mg, req, warn };
@@ -866,8 +868,20 @@ function layout(m, rows, g) {
     faces[f] = F; warn.push(...F.warn);
   }
   const prov = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? F.cb : 0; for (const a of F.adds) if (y <= a.top + 1e-9 && y >= a.bot - 1e-9) c += cap(a); return c; };
-  for (const f of ['out', 'in']) { const bad = faces[f].req.find(x => x.y >= yb0 && x.v > prov(f, x.y) * 1.001); if (bad) warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: ברזל לא מספיק במפלס ${bad.y.toFixed(2)}.`); }
-  return { faces, yb0, yt0, prov, warn };
+  // EC2 9.2.1.3 / ת״י 466-1: the shifted envelope (al = d, the value for a section without shear links; with links
+  // and cotθ = 1 al = 0.45d, so d is on the safe side) must be covered by bars that are fully anchored: a bar counts
+  // at a level only lb or more from its end. Main bars are continuous (laps 2Lb), so they count everywhere.
+  const anch = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? F.cb : 0;
+    for (const a of F.adds) { const lb = lbOf(a.d), top = a.top >= yt0 - 1e-6 ? a.top : a.top - lb, bot = a.bot <= yb0 + 1e-6 ? a.bot : a.bot + lb; if (y <= top + 1e-9 && y >= bot - 1e-9) c += cap(a); } return c; };
+  const cover = {};
+  for (const f of ['out', 'in']) { const req = faces[f].req, out = [];
+    for (let i = 0; i < req.length; i++) { const y = req[i].y; if (y < yb0 - 1e-9) continue;
+      let need = 0; for (const x of req) if (Math.abs(x.y - y) <= shift + 1e-9) need = Math.max(need, x.v);
+      out.push({ y, need, have: anch(f, y) }); }
+    cover[f] = out;
+    const bad = out.filter(x => x.need > x.have * 1.001);
+    if (bad.length) warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: הברזל אינו מספיק לכיסוי המעטפת המוסטת עם אורך עיגון, בין ${bad.at(-1).y.toFixed(2)} ל-${bad[0].y.toFixed(2)}.`); }
+  return { faces, yb0, yt0, prov, warn, cover, al: shift, lbOf, lapOf };
 }
 // pieces from the bottom up; returns [{bot, top, L}]
 function splitMain(T, lap, std, yb0, hits) {
@@ -1705,7 +1719,9 @@ function asDiag(m, fr, sol, W = 190) {
 // tab 2: combined envelopes with the bar layout, bar list and export
 function tabLayout(j) {
   const m = j.m, sol = j.sol, fr = frame(m);
-  return `${exportBar(j)}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
+  const cv = ['out', 'in'].map(f => Math.min(...sol.L.cover[f].filter(x => x.need > 1).map(x => x.have / x.need), 9)), okc = Math.min(...cv) >= 0.999;
+  const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
+  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
   <div class="row">${section(m, fr, sol, 430)}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
   ${tabList(j)}`;
 }
