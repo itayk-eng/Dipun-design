@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-16 16:06 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 08:55 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -665,13 +665,14 @@ function buildModel(R, name) {
 function pressureAt(m, y, Kkey) {
   if (y > m.gl) return { e: 0, s: 0, w: 0, K: 0 };
   let sv = 0, yy = m.gl;
-  // integrate effective vertical stress from ground level down to y
-  const cuts = new Set([m.gl, y, m.wt, ...m.layers.map(l => l.top)]);
+  // office rule: the earth pressure does not depend on the water table. The soil weighs γ (its bulk density) all the
+  // way down, with or without water; the water pressure is added on top of it, at full value.
+  const cuts = new Set([m.gl, y, ...m.layers.map(l => l.top)]);
   const pts = [...cuts].filter(v => v <= m.gl && v >= y).sort((a, b) => b - a);
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1], mid = (a + b) / 2;
-    const L = layerAt(m, mid); const wet = mid < m.wt;
-    sv += (wet ? L.gs - m.gw : L.g) * (a - b);
+    const L = layerAt(m, mid);
+    sv += L.g * (a - b);
   }
   const L = layerAt(m, y + 1e-6);
   const K = Kkey === 'K0' ? L.K0 : Kkey === 'K05' ? 0.5 : L.Ka;
@@ -1851,7 +1852,7 @@ function loadsNote(j, mode) {
       ? `לבדיקת רוחב הסדק כל העומסים נלקחים <b>בשירות, במקדם 1.0</b>: אותה סכמה סטטית של המצב הסופי, ומעטפת WALLAP כפי שהיא בדוח. מהם נבנית מעטפת המומנטים בשירות (M<sub>ser</sub>), ולפיה מחושב רוחב הסדק.`
       : `בתכן הכוחות הם <b>בהרס</b>. מעטפת התכן היא המחמירה בכל מפלס מבין שני מקורות, וממנה מחושב הברזל לכפיפה ולגזירה:`}</p>
     ${ser ? '' : `<ol style="margin:0;padding-inline-start:20px">
-      <li><b>מצב סופי (סכמה סטטית):</b> הקיר כקורה רציפה על התקרות (${sup}) וסמך ${bc} במפלס החפירה. עליו פועלים לחץ עפר משולשי K·γ·h במקדם <b>${m.gE}</b>, עומס זמני מלבני K·q במקדם <b>${m.gQ}</b> ולחץ מים משולשי γw·h במקדם <b>${m.gW}</b>. לחץ העפר לפי ${Kt}.</li>
+      <li><b>מצב סופי (סכמה סטטית):</b> הקיר כקורה רציפה על התקרות (${sup}) וסמך ${bc} במפלס החפירה. עליו פועלים לחץ עפר משולשי K·γ·h במקדם <b>${m.gE}</b>, עומס זמני מלבני K·q במקדם <b>${m.gQ}</b> ולחץ מים משולשי γw·h במקדם <b>${m.gW}</b>. לחץ העפר לפי ${Kt}, במשקל המרחבי γ של כל שכבה לכל הגובה: מי התהום לא מקטינים אותו, ולחץ המים מתווסף עליו במלואו.</li>
       <li><b>WALLAP (שלבי ביצוע):</b> המומנטים והגזירה מדוח היועץ, שניתנים בשירות, מוכפלים ב-<b>${m.gWallap}</b>.</li></ol>`}
   </div>
   <div class="tscroll"><table><thead><tr><th>עומס</th><th class="n">אופייני</th><th class="n">מקדם</th><th class="n">${ser ? 'שירות' : 'בהרס'}</th></tr></thead><tbody>
