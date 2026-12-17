@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 10:09 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 10:13 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 10:09 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 10:13 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-17 10:09';
+window.BUILD = '2026-12-17 10:13';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -943,7 +943,7 @@ function layout(m, rows, g) {
   // bar lengths: whole metres between Lmin and Lmax (office default 5–16 m)
   const Lmn = Math.max(1, Math.round(sc.Lmin || 5)), Lmx = Math.max(Lmn, Math.round(sc.Lmax || 16));
   const stdM = Array.from({ length: Lmx - Lmn + 1 }, (_, i) => Lmn + i), stdA = stdM;
-  const lbd = d => lbCode(sc, d) / 1000;                                         // m, code anchorage length
+  const lbd = d => lbCode({ ...sc, fck: 30 }, d) / 1000;   // office: anchorage and laps always for B30                                         // m, code anchorage length
   const lbOf = d => Math.ceil(Math.max(sc.lbF * d / 1000, lbd(d)) / 0.1 - 1e-9) * 0.1;                 // Lb = max(60Ø, lbd)
   const lapOf = d => Math.ceil(Math.max(2 * sc.lbF * d / 1000, 1.5 * lbd(d)) / 0.1 - 1e-9) * 0.1;     // lap = max(2·60Ø, α6·lbd), α6 = 1.5 (all bars lapped at one section)
   const anc = m.anchors.map(a => a.y);
@@ -1051,8 +1051,10 @@ function layout(m, rows, g) {
     for (const [i, v] of Object.entries(e.adds || {})) { const a = F.adds[+i]; if (!a) { dropped.push(`${f}:a${i}`); continue; } a.orig = a.orig || { d: a.d, sp: a.sp, n: a.n, bot: a.bot, top: a.top }; Object.assign(a, v); a.L = +(a.top - a.bot).toFixed(2); a.edited = true;
       if ((v.top != null || v.bot != null) && a.ref && !a.ref.fixed) { const d = Math.round(Math.abs((a.ref.end === 'top' ? a.top : a.bot) - a.ref.y) * 100); a.ref = { ...a.ref, dist: d / 100, text: `${a.ref.end === 'top' ? 'ראש המוט' : 'תחתית המוט'} ${d} ס״מ ${(a.ref.end === 'top' ? a.top : a.bot) >= a.ref.y ? 'מעל ' : 'מתחת ל'}${a.ref.name}` }; }
       edited.push(`${f}:a${i}`); }
-    // main pieces must still overlap by a full lap
-    if (F.pieces.some(p => p.edited) || F.mainEdited) for (let i = 1; i < F.pieces.length; i++) { const ov = F.pieces[i - 1].top - F.pieces[i].bot; if (ov < F.lap - 0.005) warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: החפייה בין המוטות הראשיים ${i} ו-${i + 1} היא ${Math.round(ov * 100)} ס״מ, פחות מ-${Math.round(F.lap * 100)} ס״מ הנדרשים. הברזל אינו מספיק בחפייה.`); }
+    // laps follow by themselves: never less than 2Lb for the bar actually used. A piece above a short lap is
+    // lengthened downwards (its top stays where the engineer put it).
+    if (F.pieces.some(p => p.edited) || F.mainEdited) for (let i = 1; i < F.pieces.length; i++) { const lo = F.pieces[i - 1], p = F.pieces[i];
+      if (lo.top - p.bot < F.lap - 0.005) { p.bot = +(lo.top - F.lap).toFixed(2); p.L = +(p.top - p.bot).toFixed(2); p.lapAuto = true; } }
   }
   // main bars count where a piece is (between pieces with no overlap there is no main bar)
   const mainAt = (F, y) => F.pieces.some(p => y <= p.top + 1e-9 && y >= p.bot - 1e-9) ? F.cb : 0;
