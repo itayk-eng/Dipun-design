@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:29 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:40 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:29 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:40 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -266,6 +266,7 @@ iframe#reader{background:#fff!important}
 /* source picker in the check step: two neutral colours that only show which source is in use (not right / wrong) */
 .seg.pick button.pk-w[aria-pressed=true]{background:#2b5fa8;color:#fff;font-weight:600}
 .seg.pick button.pk-d[aria-pressed=true]{background:#6a4c9c;color:#fff;font-weight:600}
+table.bed td{vertical-align:middle}table.bed select,table.bed input{min-height:28px;padding:3px 6px;direction:ltr}table.bed tr.edited td{background:color-mix(in srgb,var(--accent) 9%,transparent)}table.bed tr.edited td:first-child{box-shadow:inset -2px 0 0 var(--accent)}
 @media print{.side,.topbar{display:none}.shell{display:block}}
 .steps button b{display:none}
 .steps button[aria-current=step]::before{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1033,11 +1034,25 @@ function layout(m, rows, g) {
   const plans = opts.map(sp => ({ out: planFace('out', reqOf('out'), sp), in: planFace('in', reqOf('in'), sp) }));
   const P = plans.reduce((a, b) => b.out.score + b.in.score < a.out.score + a.in.score ? b : a);
   for (const f of ['out', 'in']) { faces[f] = P[f]; warn.push(...P[f].warn); }
-  const prov = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? F.cb : 0; for (const a of F.adds) if (y <= a.top + 1e-9 && y >= a.bot - 1e-9) c += cap(a); return c; };
+  // ---- the engineer's own changes (diameter, spacing / count, ends of any bar), applied on top of the optimum.
+  // Each change is keyed by face and bar position; if the layout no longer has that bar the change is dropped.
+  const E = m.barEdits || {}, edited = [], dropped = [];
+  for (const f of ['out', 'in']) { const F = faces[f], e = E[f] || {};
+    if (e.main) { const o = { d: F.d, sp: F.sp, n: F.n }; Object.assign(F, e.main); F.cb = pile ? F.n * abar(F.d) : capS(F.d, F.sp); F.lap = lapOf(F.d); edited.push(`${f}:main`); F.mainEdited = o; }
+    for (const [i, v] of Object.entries(e.pieces || {})) { const p = F.pieces[+i]; if (!p) { dropped.push(`${f}:p${i}`); continue; } p.orig = p.orig || { bot: p.bot, top: p.top }; Object.assign(p, v); p.L = +(p.top - p.bot).toFixed(2); p.edited = true; edited.push(`${f}:p${i}`); }
+    for (const [i, v] of Object.entries(e.adds || {})) { const a = F.adds[+i]; if (!a) { dropped.push(`${f}:a${i}`); continue; } a.orig = a.orig || { d: a.d, sp: a.sp, n: a.n, bot: a.bot, top: a.top }; Object.assign(a, v); a.L = +(a.top - a.bot).toFixed(2); a.edited = true;
+      if ((v.top != null || v.bot != null) && a.ref && !a.ref.fixed) { const d = Math.round(Math.abs((a.ref.end === 'top' ? a.top : a.bot) - a.ref.y) * 100); a.ref = { ...a.ref, dist: d / 100, text: `${a.ref.end === 'top' ? 'ראש המוט' : 'תחתית המוט'} ${d} ס״מ ${(a.ref.end === 'top' ? a.top : a.bot) >= a.ref.y ? 'מעל ' : 'מתחת ל'}${a.ref.name}` }; }
+      edited.push(`${f}:a${i}`); }
+    // main pieces must still overlap by a full lap
+    if (F.pieces.some(p => p.edited) || F.mainEdited) for (let i = 1; i < F.pieces.length; i++) { const ov = F.pieces[i - 1].top - F.pieces[i].bot; if (ov < F.lap - 0.005) warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: החפייה בין המוטות הראשיים ${i} ו-${i + 1} היא ${Math.round(ov * 100)} ס״מ, פחות מ-${Math.round(F.lap * 100)} ס״מ הנדרשים. הברזל אינו מספיק בחפייה.`); }
+  }
+  // main bars count where a piece is (between pieces with no overlap there is no main bar)
+  const mainAt = (F, y) => F.pieces.some(p => y <= p.top + 1e-9 && y >= p.bot - 1e-9) ? F.cb : 0;
+  const prov = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? mainAt(F, y) : 0; for (const a of F.adds) if (y <= a.top + 1e-9 && y >= a.bot - 1e-9) c += cap(a); return c; };
   // EC2 9.2.1.3 / ת״י 466-1: the shifted envelope (al = d, the value for a section without shear links; with links
   // and cotθ = 1 al = 0.45d, so d is on the safe side) must be covered by bars that are fully anchored: a bar counts
   // at a level only lb or more from its end. Main bars are continuous (laps 2Lb), so they count everywhere.
-  const anch = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? F.cb : 0;
+  const anch = (f, y) => { const F = faces[f]; let c = y >= yb0 - 1e-9 && y <= yt0 + 1e-9 ? mainAt(F, y) : 0;
     for (const a of F.adds) { const lb = lbOf(a.d), top = a.top >= yt0 - 1e-6 ? a.top : a.top - lb, bot = a.bot <= yb0 + 1e-6 ? a.bot : a.bot + lb; if (y <= top + 1e-9 && y >= bot - 1e-9) c += cap(a); } return c; };
   const cover = {};
   for (const f of ['out', 'in']) { const req = faces[f].req, out = [];
@@ -1047,7 +1062,7 @@ function layout(m, rows, g) {
     cover[f] = out;
     const bad = out.filter(x => x.need > x.have * 1.001);
     if (bad.length) warn.push(`${f === 'out' ? 'ב.ח' : 'ב.פ'}: הברזל אינו מספיק לכיסוי המעטפת המוסטת עם אורך עיגון, בין ${bad.at(-1).y.toFixed(2)} ל-${bad[0].y.toFixed(2)}.`); }
-  return { faces, yb0, yt0, prov, warn, cover, al: shift, lbOf, lapOf };
+  return { faces, yb0, yt0, prov, warn, cover, al: shift, lbOf, lapOf, edited, dropped };
 }
 // pieces from the bottom up; returns [{bot, top, L}]
 function splitMain(T, lap, std, yb0, hits) {
@@ -1599,7 +1614,7 @@ function buildJobModel(j) {
   m.runId = j.title;
   return m;
 }
-const solveJob = j => { if (!j.m) j.m = buildJobModel(j); if (!j.sol) j.sol = solve(j.m); return j.sol; };
+const solveJob = j => { if (!j.m) j.m = buildJobModel(j); j.m.barEdits = j.barEdits || null; if (!j.sol) j.sol = solve(j.m); return j.sol; };
 const resetJob = j => { j.m = null; j.sol = null; };
 
 // ---------- drawing helpers (office orientation: excavation on the left, retained soil on the right)
@@ -1718,7 +1733,8 @@ function scheme(m, fr, sol, W = 270) {
       const p = pressureAt(m, y, m.s2.K), K = m.s2.K === 'K05' ? 0.5 : m.s2.K === 'Ka' ? l.Ka : l.K0, h = prevY - y;
       const txt = `${prevE > 0.005 ? fu(prevE, 1) + ' + ' : ''}${K}·${fu(l.g, 2)}·${h.toFixed(2)} = ${fu(p.e, 1)}`, xe = x + (p.s + p.e) * sx;
       // inside the upper layer, just above the interface, ending in a small arrow at the edge of the pressure
-      s += `<path d="M${xe - 14} ${Y(y) - 9}L${xe - 2} ${Y(y) - 1}m-5 -0.5l5 0.5l-2 -4.5" stroke="var(--ink)" fill="none" stroke-width="1"/>` + lbl(xe - 16, Y(y) - 9, txt.replace(/ /g, ''), 'var(--ink)', 'end', 'font-size="9"');
+      // just the value, beside the edge of the pressure, away from the support levels on the left
+      if (y > m.base + 0.05) s += `<path d="M${xe + 14} ${Y(y)}H${xe + 3}m4 -3l-4 3l4 3" stroke="var(--ink-2)" fill="none" stroke-width="1"/>` + lbl(xe + 16, Y(y) + 3, fu(p.e, 1), 'var(--ink-2)', 'start', 'font-size="9"');
       prevE = p.e; prevY = y; }); }
   const pb = P[P.length - 1];
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
@@ -2035,7 +2051,7 @@ function tabCrack(j) {
     <div class="panel"><div class="row" style="justify-content:center">${diag(m, fr, { ...sol, rows: sol.rows.map(r => ({ ...r, Mpos: r.MsPos, Mneg: r.MsNeg, wMmax: null, wMmin: null, c: {} })), cases: [] }, 'M', 210).replace('מעטפת מומנטים', 'M<sub>ser</sub>').replace('בהרס', 'שירות')}${wkDiag(m, fr, sol, 200)}</div></div></div>
   <div class="panel"><div class="phead"><h2>MSER / MCRACK לאורך הקיר</h2></div><div class="tscroll" style="max-height:460px"><table><thead><tr><th class="n">מפלס</th><th class="n">M<sub>ser</sub>+ ${u.Mm}</th><th class="n">A<sub>s</sub> חוץ</th><th class="n">σs</th><th class="n">wk חוץ</th><th class="n">M<sub>ser</sub>− ${u.Mm}</th><th class="n">A<sub>s</sub> פנים</th><th class="n">σs</th><th class="n">wk פנים</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
-function barList(j) { const m = j.m, sol = j.sol, out = []; for (const f of ['out', 'in']) { const F = sol.L.faces[f]; F.pieces.forEach((p, i) => out.push({ face: f, layer: 1, main: true, sp: F.sp, d: F.d, n: F.n, L: p.L, bot: p.bot, top: p.top, lap: i ? F.lap : 0, ref: i ? `חפייה ${Lcm(F.lap)} ס״מ עם המוט שמתחת` : 'מתחתית הברזל' })); F.adds.forEach(a => out.push({ face: f, layer: a.layer || 1, main: false, sp: a.sp, d: a.d, n: a.n, L: a.L, bot: a.bot, top: a.top, lap: 0, ref: a.ref ? a.ref.text : '' })); } return out; }
+function barList(j) { const m = j.m, sol = j.sol, out = []; for (const f of ['out', 'in']) { const F = sol.L.faces[f]; F.pieces.forEach((p, i) => out.push({ face: f, layer: 1, main: true, sp: F.sp, d: F.d, n: F.n, L: p.L, bot: p.bot, top: p.top, lap: i ? F.pieces[i - 1].top - p.bot : 0, ref: i ? `חפייה ${Lcm(F.pieces[i - 1].top - p.bot)} ס״מ עם המוט שמתחת` : 'מתחתית הברזל' })); F.adds.forEach(a => out.push({ face: f, layer: a.layer || 1, main: false, sp: a.sp, d: a.d, n: a.n, L: a.L, bot: a.bot, top: a.top, lap: 0, ref: a.ref ? a.ref.text : '' })); } return out; }
 const CHECKS = [['nosteel', m => `ללא ברזל ב-${Lcm(m.sec.noSteel)} ס״מ התחתונים`], ['starter', m => `קוץ מעל ראש הקיר: ${Lcm(m.sec.starter)} ס״מ`], ['laps', m => `חפיות 2Lb מחוץ לבתי העוגן (±${Lcm(m.sec.ancClear)} ס״מ)`], ['slabs', m => 'מפלסי התקרות והסמכים לפי אדריכלות'], ['k0', m => `לחץ עפר במצב הסופי: ${m.s2.K === 'K05' ? 'K0 = 0.5' : m.s2.K}`], ['wk', m => `רוחב סדק מותר ${m.sec.wkLim} מ״מ`], ['dims', m => 'מידות הקיר לפי התכנית']];
 // print a true-scale sheet of the section with its bars (the browser's print dialog saves it as PDF)
 const defScale = m => { const H = m.top - m.toe + 2; return H <= 19 ? 25 : H <= 38 ? 50 : 100; };
@@ -2135,7 +2151,44 @@ function tabLayout(j) {
   const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
   return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
   <div class="row">${section(m, fr, sol, 430)}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
-  ${tabList(j)}`;
+  ${barEditor(j)}${tabList(j)}`;
+}
+// manual changes to the optimum layout: diameter, spacing / count and the ends of every bar, re-checked at once
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-edopen]')) { const j = curJob(); if (j) j.editOpen = e.target.open; } }, true);
+function barEdit(t) {
+  const j = curJob(), [f, b, fld] = t.dataset.be.split(':'), v = +t.value; if (!isFinite(v)) return;
+  const sol = j.sol, F = sol.L.faces[f], E = j.barEdits = j.barEdits || {}, e = E[f] = E[f] || {};
+  const before = new Set(sol.crit), undo = JSON.stringify(j.barEdits);
+  if (b === 'main') e.main = { ...(e.main || {}), [fld]: fld === 'd' || fld === 'n' ? Math.round(v) : v };
+  else { const isP = b[0] === 'p', i = +b.slice(1), bar = isP ? F.pieces[i] : F.adds[i], bag = isP ? (e.pieces = e.pieces || {}) : (e.adds = e.adds || {}), cur = { ...(bag[i] || {}) };
+    if (fld === 'L') { cur.bot = bar.bot; cur.top = +(bar.bot + v / 100).toFixed(2); }
+    else if (fld === 'bot' || fld === 'top') { cur.bot = fld === 'bot' ? v : bar.bot; cur.top = fld === 'top' ? v : bar.top; }
+    else cur[fld] = fld === 'd' || fld === 'n' ? Math.round(v) : v;
+    if (cur.top <= cur.bot) { showMsg('ראש המוט חייב להיות מעל התחתית.', 'crit'); render(); return; }
+    bag[i] = cur; }
+  j.editOpen = true; resetJob(j); solveJob(j); render();
+  const fresh = j.sol.crit.filter(w => !before.has(w));
+  if (fresh.length) { const d = document.createElement('div'); d.className = 'modal'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = `<div class="mbox"><h2>⚠ השינוי אינו עומד בנדרש</h2><ul>${fresh.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="footer"><button type="button" class="primary" data-u>בטל את השינוי</button><button type="button" data-k>השאר (באחריות המהנדס)</button></div></div>`;
+    document.body.appendChild(d); d.querySelector('[data-u]').focus();
+    d.querySelector('[data-u]').onclick = () => { d.remove(); j.barEdits = JSON.parse(undo); resetJob(j); render(); };
+    d.querySelector('[data-k]').onclick = () => d.remove(); }
+}
+function barEditor(j) {
+  const m = j.m, sol = j.sol, pile = m.sec.type === 'pile', E = j.barEdits || {}, nEd = (sol.L.edited || []).length;
+  const DI = [16, 20, 25, 28, 32], SP = [0.10, 0.15, 0.20];
+  const dSel = (key, v) => `<select data-be="${key}:d">${DI.map(d => `<option value="${d}" ${d === v ? 'selected' : ''}>Ø${d}</option>`).join('')}</select>`;
+  const sSel = (key, v) => pile ? `<input type="number" min="1" step="1" data-be="${key}:n" value="${v}" style="width:64px">` : `<select data-be="${key}:sp">${SP.map(x => `<option value="${x}" ${Math.abs(x - v) < 1e-6 ? 'selected' : ''}>@${cmS(x)}</option>`).join('')}</select>`;
+  const num = (key, f, v) => `<input type="number" step="0.05" data-be="${key}:${f}" value="${v.toFixed(2)}" style="width:84px">`;
+  const lenIn = (key, L) => `<input type="number" step="5" data-be="${key}:L" value="${Math.round(L * 100)}" style="width:76px">`;
+  let rows = '';
+  for (const f of ['out', 'in']) { const F = sol.L.faces[f], fn = f === 'out' ? 'ב.ח' : 'ב.פ', em = E[f] || {};
+    rows += `<tr class="${em.main ? 'edited' : ''}"><td><b>${fn}</b> ראשי</td><td>${dSel(`${f}:main`, F.d)}</td><td>${sSel(`${f}:main`, pile ? F.n : F.sp)}</td><td colspan="3" class="hint">לכל המוטות הראשיים בפן · חפייה ${Lcm(F.lap)}</td></tr>`;
+    F.pieces.forEach((p, i) => rows += `<tr class="${p.edited ? 'edited' : ''}"><td>${fn} ראשי · מוט ${i + 1}</td><td></td><td></td><td>${num(`${f}:p${i}`, 'bot', p.bot)}</td><td>${num(`${f}:p${i}`, 'top', p.top)}</td><td>${lenIn(`${f}:p${i}`, p.L)}</td></tr>`);
+    F.adds.forEach((a, i) => rows += `<tr class="${a.edited ? 'edited' : ''}"><td>${a.layer === 2 ? 'ש.2 ' : ''}${fn} תוספת ${i + 1}</td><td>${dSel(`${f}:a${i}`, a.d)}</td><td>${sSel(`${f}:a${i}`, pile ? a.n : a.sp)}</td><td>${num(`${f}:a${i}`, 'bot', a.bot)}</td><td>${num(`${f}:a${i}`, 'top', a.top)}</td><td>${lenIn(`${f}:a${i}`, a.L)}</td></tr>`); }
+  return `<details class="panel" ${j.editOpen ? 'open' : ''} data-edopen><summary style="cursor:pointer"><b>✎ ערוך ברזל ידנית</b> <span class="hint">· קוטר, פסיעה ואורכים. כל שינוי נבדק מיד מול הנדרש${nEd ? ` · <b style="color:var(--accent)">${nEd} שינויים ידניים</b>` : ''}</span></summary>
+    <div class="tscroll" style="margin-top:10px"><table class="bed"><thead><tr><th>מוט</th><th>קוטר</th><th>${pile ? 'מס׳ מוטות' : 'פסיעה'}</th><th>ממפלס</th><th>עד מפלס</th><th>L (ס״מ)</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="footer" style="justify-content:flex-start"><button type="button" data-bereset ${nEd ? '' : 'disabled'}>↺ אפס שינויים (חזרה לפריסה המומלצת)</button><span class="hint">שינוי אורך מזיז את ראש המוט; שינוי מפלס משנה את האורך.</span></div></details>`;
 }
 function tabList(j) {
   const m = j.m, sol = j.sol, pile = m.sec.type === 'pile';
@@ -2203,12 +2256,13 @@ const curJob = () => S.jobs[S.cur];
 function keepOver(j, k, v) { j.over = j.over || { top: {}, sec: {} }; if (k.startsWith('sec.')) j.over.sec[k.slice(4)] = v; else if (k.includes('.')) { const [a, b] = k.split('.'); j.over.top[a] = { ...(j.over.top[a] || {}), [b]: v }; } else j.over.top[k] = v; }
 const app = $('#app');
 app.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw]'); if (!t) return;
+  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw],[data-bereset]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
   if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
   if (t.dataset.rmd) { const id = t.dataset.rmd; S.seen?.delete(S.drawings.find(d => d.id === id)?.key); S.drawings = S.drawings.filter(d => d.id !== id); for (const k in S.assign) if (k.startsWith(id + ':')) delete S.assign[k]; S.jobs = S.jobs.filter(j => !j.sec || S.drawings.some(d => d.sections.includes(j.sec))); S.cur = 0; render(); return; }
   if (t.dataset.sw) { const [k, id] = t.dataset.sw.split(':'); switchType(k, id); return; }
+  if ('bereset' in t.dataset) { const j = curJob(); j.barEdits = null; j.editOpen = true; resetJob(j); render(); showMsg('השינויים הידניים אופסו: חזרה לפריסה המומלצת.', 'ok'); return; }
   if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.srcs = {}; S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
   if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v; resetJob(j); render(); return; }
@@ -2250,6 +2304,7 @@ app.addEventListener('change', ev => {
   if (t.dataset.chk) { const j = curJob(); (j.checks = j.checks || {})[t.dataset.chk] = t.checked; return; }
   if (t.dataset.setc) { const j = curJob(); keepOver(j, t.dataset.setc, t.checked); resetJob(j); render(); return; }
   if (t.dataset.sett) { const j = curJob(); if (listOf(t.value).length) { keepOver(j, t.dataset.sett, listOf(t.value).join(',')); resetJob(j); render(); } return; }
+  if (t.dataset.be) { barEdit(t); return; }
   if (t.dataset.set) { const j = curJob(); let v = t.tagName === 'SELECT' && isNaN(+t.value) ? t.value : parseFloat(t.value); if (typeof v === 'number' && isNaN(v)) return;
     if (t.dataset.u) v /= U().f; if (t.dataset.pct) v /= 100; if (t.dataset.tcm) v *= GW * 10; keepOver(j, t.dataset.set, v); resetJob(j); render(); }
 });
