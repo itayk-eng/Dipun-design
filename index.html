@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:14 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:20 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:14 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:20 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -263,6 +263,9 @@ iframe#reader{background:#fff!important}
 .sheet{gap:14px}
 .footer{padding-top:4px}
 @media(max-width:600px){.kpi{border-inline-start:0;border-top:1px solid var(--line)}}
+/* source picker in the check step: two neutral colours that only show which source is in use (not right / wrong) */
+.seg.pick button.pk-w[aria-pressed=true]{background:#2b5fa8;color:#fff;font-weight:600}
+.seg.pick button.pk-d[aria-pressed=true]{background:#6a4c9c;color:#fff;font-weight:600}
 @media print{.side,.topbar{display:none}.shell{display:block}}
 .steps button b{display:none}
 .steps button[aria-current=step]::before{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -674,9 +677,13 @@ function pressureAt(m, y, Kkey) {
     const L = layerAt(m, mid);
     sv += L.g * (a - b);
   }
-  const L = layerAt(m, y + 1e-6);
-  const K = Kkey === 'K0' ? L.K0 : Kkey === 'K05' ? 0.5 : L.Ka;
-  return { e: K * sv, s: m.qOn === false ? 0 : K * m.q, w: y < m.wt ? m.gw * (m.wt - y) : 0, K };
+  // office rule: the horizontal earth pressure is built up layer by layer, Σ Kᵢ·γᵢ·hᵢ, each layer adding its own
+  // K times its own weight. It is continuous at an interface: just below it, it is the value that arrived from above.
+  const Kof = Lx => Kkey === 'K0' ? Lx.K0 : Kkey === 'K05' ? 0.5 : Lx.Ka;
+  let e = 0;
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], Lx = layerAt(m, (a + b) / 2); e += Kof(Lx) * Lx.g * (a - b); }
+  const L = layerAt(m, y + 1e-6), K = Kof(L);
+  return { e, s: m.qOn === false ? 0 : K * m.q, w: y < m.wt ? m.gw * (m.wt - y) : 0, K, sv };
 }
 function layerAt(m, y) { let L = m.layers[0]; for (const l of m.layers) if (y <= l.top + 1e-9) L = l; return L; }
 
@@ -1705,10 +1712,14 @@ function scheme(m, fr, sol, W = 270) {
     const a = seg.map(p => `${(x + (p.s + p.e) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`), b = seg.slice().reverse().map(p => `${(x + p.s * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`);
     s += `<path d="M${[...a, ...b].join('L')}Z" fill="${SOILC[li % SOILC.length]}" opacity=".85" stroke="var(--surface)" stroke-width=".6"/>`;
     const ym = (Y(yt) + Y(yb)) / 2; if (Y(yb) - Y(yt) > 22) s += lbl(W - 4, ym - 2, l.name, 'var(--ink)', 'end', 'font-size="10"') + lbl(W - 4, ym + 11, `γ ${fu(l.g, 2)} · ${m.s2.K === 'K05' ? 'K0 0.5' : (m.s2.K === 'Ka' ? 'Ka ' + l.Ka : 'K0 ' + l.K0)}`, 'var(--ink)', 'end', 'font-size="10" font-weight="700"'); });
-  // control values where the soil changes: K·γ·h just above the interface (upper layer's K) and just below (lower layer's K)
-  m.layers.slice(1).forEach(l => { const y = l.top; if (!(y < Math.min(m.gl, m.top) - 0.05 && y > m.base + 0.05)) return;
-    const up = pressureAt(m, y + 1e-6, m.s2.K), dn = pressureAt(m, y - 1e-6, m.s2.K), xe = x + (up.s + Math.max(up.e, dn.e)) * sx + 4;
-    s += lbl(xe, Y(y) - 3, `${fu(up.e, 1)}`, 'var(--ink-2)', 'start', 'font-size="9"') + (Math.abs(up.e - dn.e) > 0.005 ? lbl(xe, Y(y) + 9, `${fu(dn.e, 1)}`, 'var(--ink-2)', 'start', 'font-size="9"') : ''); });
+  // control value at each soil interface: a small arrow with the build-up, e.g. "0.44·1.80·8.80 = 7.0" or "7.0 + 0.41·1.90·2.6 = 9.0"
+  { let prevE = 0, prevY = Math.min(m.gl, m.top);
+    m.layers.forEach((l, li) => { const nx = m.layers[li + 1]; if (!nx) return; const y = nx.top; if (!(y < Math.min(m.gl, m.top) - 0.05 && y > m.base + 0.05)) { if (y >= Math.min(m.gl, m.top)) prevY = Math.min(prevY, Math.min(m.gl, m.top)); return; }
+      const p = pressureAt(m, y, m.s2.K), K = m.s2.K === 'K05' ? 0.5 : m.s2.K === 'Ka' ? l.Ka : l.K0, h = prevY - y;
+      const txt = `${prevE > 0.005 ? fu(prevE, 1) + ' + ' : ''}${K}·${fu(l.g, 2)}·${h.toFixed(2)} = ${fu(p.e, 1)}`, xe = x + (p.s + p.e) * sx;
+      // inside the upper layer, just above the interface, ending in a small arrow at the edge of the pressure
+      s += `<path d="M${xe - 14} ${Y(y) - 9}L${xe - 2} ${Y(y) - 1}m-5 -0.5l5 0.5l-2 -4.5" stroke="var(--ink)" fill="none" stroke-width="1"/>` + lbl(xe - 16, Y(y) - 9, txt.replace(/ /g, ''), 'var(--ink)', 'end', 'font-size="9"');
+      prevE = p.e; prevY = y; }); }
   const pb = P[P.length - 1];
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
   if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · מינימום משרדי 1.5 t/m²', 'var(--crit)', 'start');
@@ -1798,7 +1809,7 @@ function stepCheck() {
   const stc = { ok: ['good', '✓ תואם'], y: ['sy', 'החמרה (לטובה)'], o: ['so', 'לבחון מיד'], r: ['sr', 'קריטי'], miss: ['sr', '— חסר'] };
   const out = S.jobs.map((j, ji) => {
     const rows = checks(j), nW = rows.filter(r => r.st !== 'ok').length;
-    const pick = (r) => r.noPick ? '<span class="hint">דוח</span>' : r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
+    const pick = (r) => r.noPick ? '<span class="hint">דוח</span>' : r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" class="pk-${v}" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
     const body = rows.map(r => `<tr class="sev-${r.st}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
       + (r.det ? r.det.map(d => `<tr class="sub sev-${d.st}"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${stc[d.st][1]}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
