@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 08:57 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:14 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 08:57 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:14 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1699,11 +1699,16 @@ function scheme(m, fr, sol, W = 270) {
   const poly = (f0, f1, fill, op) => { const a = P.map(p => `${(x + f1(p) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`), b = P.slice().reverse().map(p => `${(x + f0(p) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`); return `<path d="M${[...a, ...b].join('L')}Z" fill="${fill}" opacity="${op}"/>`; };
   s += poly(p => 0, p => p.s, 'var(--temp)', 0.45) + poly(p => p.s + p.e, p => p.s + p.e + p.w, 'var(--water)', 0.3);
   // earth pressure, one colour per soil layer, with its name and unit weight
-  m.layers.forEach((l, li) => { const nx = m.layers[li + 1], yt = Math.min(l.top, m.gl, m.top), yb = Math.max(nx ? nx.top : m.base, m.base); if (yt <= yb) return;
+  // the top layer reaches up to the ground level even when the report's profile starts lower (the load takes it so)
+  m.layers.forEach((l, li) => { const nx = m.layers[li + 1], yt = li ? Math.min(l.top, m.gl, m.top) : Math.min(m.gl, m.top), yb = Math.max(nx ? nx.top : m.base, m.base); if (yt <= yb) return;
     const seg = P.filter(p => p.y <= yt + 1e-6 && p.y >= yb - 1e-6); if (seg.length < 2) return;
     const a = seg.map(p => `${(x + (p.s + p.e) * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`), b = seg.slice().reverse().map(p => `${(x + p.s * sx).toFixed(1)} ${Y(p.y).toFixed(1)}`);
     s += `<path d="M${[...a, ...b].join('L')}Z" fill="${SOILC[li % SOILC.length]}" opacity=".85" stroke="var(--surface)" stroke-width=".6"/>`;
     const ym = (Y(yt) + Y(yb)) / 2; if (Y(yb) - Y(yt) > 22) s += lbl(W - 4, ym - 2, l.name, 'var(--ink)', 'end', 'font-size="10"') + lbl(W - 4, ym + 11, `γ ${fu(l.g, 2)} · ${m.s2.K === 'K05' ? 'K0 0.5' : (m.s2.K === 'Ka' ? 'Ka ' + l.Ka : 'K0 ' + l.K0)}`, 'var(--ink)', 'end', 'font-size="10" font-weight="700"'); });
+  // control values where the soil changes: K·γ·h just above the interface (upper layer's K) and just below (lower layer's K)
+  m.layers.slice(1).forEach(l => { const y = l.top; if (!(y < Math.min(m.gl, m.top) - 0.05 && y > m.base + 0.05)) return;
+    const up = pressureAt(m, y + 1e-6, m.s2.K), dn = pressureAt(m, y - 1e-6, m.s2.K), xe = x + (up.s + Math.max(up.e, dn.e)) * sx + 4;
+    s += lbl(xe, Y(y) - 3, `${fu(up.e, 1)}`, 'var(--ink-2)', 'start', 'font-size="9"') + (Math.abs(up.e - dn.e) > 0.005 ? lbl(xe, Y(y) + 9, `${fu(dn.e, 1)}`, 'var(--ink-2)', 'start', 'font-size="9"') : ''); });
   const pb = P[P.length - 1];
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
   if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · מינימום משרדי 1.5 t/m²', 'var(--crit)', 'start');
