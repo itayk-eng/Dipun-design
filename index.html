@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:24 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:29 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:24 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:29 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -2110,6 +2110,7 @@ function tabScheme(j) {
       <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-setc="qOn" ${m.qOn !== false ? 'checked' : ''}> עומס זמני מלבני, מפורס אחיד לכל גובה הקיר ${j.rep.m0.q > 0 ? `<span class="chip">בדוח WALLAP: ${fu(j.rep.m0.q, 2)} ${u.P}</span>` : '<span class="chip warn">לא קיים בדוח WALLAP · נלקח המינימום המשרדי 1.5 t/m²</span>'}</label>
       <label>q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>
       <label>מי תהום בצד הקרקע (מ׳)<input type="number" data-set="wt" value="${m.wt}" step="0.05"></label>
+      <label>מקדם מים בהרס<select data-set="gW">${[[1.25, '1.25 · ברירת מחדל'], [1.4, '1.4'], [1.6, '1.6'], [2, '2.0']].map(([v, t]) => `<option value="${v}" ${Math.abs(m.gW - v) < 1e-9 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="hint" style="align-self:end">${m.wt > m.base ? `לחץ מים משולשי מ-${el(m.wt)} עד ${el(m.base)}, לפי דוח הקרקע.` : 'מי התהום מתחת לסמך התחתון: אין לחץ מים בסכמה.'}</div>
     </div></div>
   ${loadsNote(j, 'uls')}
@@ -2157,7 +2158,7 @@ function tabSet(j) {
     <h3>חתך וחומרים</h3>${sel('sec.type', sc.type, 'סוג קיר', [['panel', 'קיר סלארי'], ['pile', 'כלונסאות']])}${pile ? n('sec.D', sc.D, 'קוטר D (מ׳)') + n('sec.s', sc.s, 'מרווח s (מ׳)') : n('sec.h', sc.h, 'עובי (מ׳)')}
     ${sel('sec.fck', sc.fck, 'בטון', [25, 30, 35, 40].map(v => [v, 'B' + v]))}${sel('sec.fyk', sc.fyk, 'פלדה', [[500, 'פ500W'], [400, 'פ400']])}${n('sec.cover', sc.cover, 'כיסוי (מ׳)', 0.005)}
     ${sel('sec.bar', sc.bar, 'קוטר ראשי מינימלי Ø', [16, 20, 25, 28, 32].map(v => [v, v]))}${pile ? sel('sec.pileStMin', sc.pileStMin, 'ספירלה/חישוק Ø מזערי', [8, 10, 12].map(v => [v, v])) + sel('sec.pileTie', sc.pileTie, 'זיון רוחבי בכלונס', [['spiral', 'ספירלה'], ['hoop', 'חישוקים']]) : sel('sec.stMin', sc.stMin, 'חישוק Ø מזערי', [8, 10, 12].map(v => [v, v]))}${sel('sec.fluid', sc.fluid, 'תמיכה בחפירה', [['bentonite', 'בנטוניט (עוגן ≤ 60 ט׳)'], ['polymer', 'פולימר (עוגן ≤ 45 ט׳)']])}${pile ? '' : sel('sec.dMax1', sc.dMax1, 'קוטר תוספת מרבי בשכבה 1 לפני שכבה 2', [16, 20, 25, 28, 32].map(v => [v, 'Ø' + v]))}
-    <h3>מצב סופי ועומסים</h3>${sel('s2.K', m.s2.K, 'לחץ עפר', [['K0', 'K0 מהדוח'], ['K05', 'K0 = 0.5'], ['Ka', 'Ka']])}${n('gE', m.gE, 'מקדם עפר (הרס)')}${n('gQ', m.gQ, 'מקדם עומס זמני (הרס)')}${sel('gW', m.gW, 'מקדם מים (הרס)', [[1.25, '1.25'], [1.2, '1.20']])}
+    <h3>מצב סופי ועומסים</h3>${sel('s2.K', m.s2.K, 'לחץ עפר', [['K0', 'K0 מהדוח'], ['K05', 'K0 = 0.5'], ['Ka', 'Ka']])}${n('gE', m.gE, 'מקדם עפר (הרס)')}${n('gQ', m.gQ, 'מקדם עומס זמני (הרס)')}${sel('gW', m.gW, 'מקדם מים (הרס)', [[1.25, '1.25 · ברירת מחדל'], [1.4, '1.4'], [1.6, '1.6'], [2, '2.0']])}
     <label>עומס זמני q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>${n('gWallap', m.gWallap, 'מקדם לתוצאות WALLAP (M ו-V)')}
 
     <h3>כללי פריסה משרדיים</h3>${pile ? '' : sel('sec.spMain', sc.spMain, 'פסיעת ברזל ראשי', [['auto', 'אוטומטי (20 או 15)'], ['0.2', '@20'], ['0.15', '@15']])}
