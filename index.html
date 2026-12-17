@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:47 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:57 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:47 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:57 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-17 09:47';
+window.BUILD = '2026-12-17 09:57';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -274,6 +274,7 @@ iframe#reader{background:#fff!important}
 .seg.pick button.pk-w[aria-pressed=true]{background:#2b5fa8;color:#fff;font-weight:600}
 .seg.pick button.pk-d[aria-pressed=true]{background:#6a4c9c;color:#fff;font-weight:600}
 table.bed td{vertical-align:middle}table.bed select,table.bed input{min-height:28px;padding:3px 6px;direction:ltr}table.bed tr.edited td{background:color-mix(in srgb,var(--accent) 9%,transparent)}table.bed tr.edited td:first-child{box-shadow:inset -2px 0 0 var(--accent)}
+.barhit{cursor:pointer}table.bed tr.flash td{background:color-mix(in srgb,var(--warn) 30%,transparent)!important;transition:background .3s}
 @media print{.side,.topbar{display:none}.shell{display:block}}
 .steps button b{display:none}
 .steps button[aria-current=step]::before{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1666,7 +1667,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
   for (const [y, c] of [[m.top, 'var(--ink)'], [m.exc, 'var(--envl)'], [m.toe, 'var(--ink)'], ...m.anchors.map(a => [a.y, 'var(--ink-2)'])]) s += `<path d="M${xw0 - 24} ${Y(y) - 7}h11l-5.5 7z" fill="${c}"/>` + lbl(xw0 - 28, Y(y) - 1, el(y), c, 'end');
   const xs = xw1 + 10;
   if (!bars) { s += wallMark(m, fr, xw0, xw1, W); return fig('חתך וסכמה', `${wallName(m)} · ללא פריסת ברזל`, W, s); }
-  for (const z of sol.stir.zones) { const y1 = Y(z.top), y2 = Y(z.bot); s += `<path d="M${xs - 3} ${y1}h6M${xs} ${y1}V${y2}M${xs - 3} ${y2}h6" stroke="var(--anchor)" fill="none"/>`; if (y2 - y1 > 60) s += vtxt(xs + 9, (y1 + y2) / 2, `Ø${z.d}@${cmS(z.sp)} ${pile ? 'ספירלה' : 'חישוקים'} · ${Lcm(z.top - z.bot)}`, 'var(--anchor)'); }
+  for (const z of sol.stir.zones) { const y1 = Y(z.top), y2 = Y(z.bot); s += `<path d="M${xs - 3} ${y1}h6M${xs} ${y1}V${y2}M${xs - 3} ${y2}h6" stroke="#1d6b3a" stroke-width="1.4" fill="none"/>`; if (y2 - y1 > 60) s += vtxt(xs + 9, (y1 + y2) / 2, `Ø${z.d}@${cmS(z.sp)} ${pile ? 'ספירלה' : 'חישוקים'} · ${Lcm(z.top - z.bot)}`, '#1d6b3a', 11); }
   // bars: outer face (ב.ח) and inner face (ב.פ) in their own colours; extra bars of layer 1 sit between the main bars, "ש.2" is a second layer
   // columns as in the cage: each face's main bars nearest its own face, extra bars of layer 1 next, "ש.2" innermost.
   // drawing right to left: ב.ח main (soil side) → ב.ח extras → ב.ח ש.2 | gap | ב.פ ש.2 → ב.פ extras → ב.פ main (site side)
@@ -1684,7 +1685,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
     const F = L.faces[f], clr = f === 'out' ? 'var(--bout)' : 'var(--bin)', P = pos[f];
     // main pieces alternate between the two main columns so every lap is visible; the outer column is nearest the face
     F.pieces.forEach((p, i) => { const x = P.main[i % 2], y1 = Y(p.top), y2 = Y(p.bot);
-      s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.2"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 10.5);
+      s += `<line class="barhit" data-bar="${f}:p${i}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.2"/><line class="barhit" data-bar="${f}:p${i}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="transparent" stroke-width="12"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 10.5);
       if (i) { const xp = P.main[(i - 1) % 2], xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(F.pieces[i - 1].top)}H${xb}M${xa} ${Y(p.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>` + vtxt(xb + 4, (Y(F.pieces[i - 1].top) + Y(p.bot)) / 2, `חפייה ${Lcm(F.lap)}`, 'var(--anchor)', 9); } });
     for (const layer of [1, 2]) {
       const A = F.adds.filter(a => (a.layer || 1) === layer).sort((p, q) => q.top - p.top); if (!A.length) continue;
@@ -1693,7 +1694,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
         // bars of one column that overlap (lapped pieces) step aside by 7 px so they never read as one bar
         const prev = A[i - 1], shift = prev && prev.bot < a.top + 1e-6 ? ((A.slice(0, i).filter((q, k) => A[k + 1] && A[k + 1].top > q.bot - 1e-6).length) % 2 ? 7 : 0) : 0;
         const x = x0 + (f === 'out' ? -shift : shift), y1 = Y(a.top), y2 = Y(a.bot);
-        s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="${layer === 2 ? 3 : 2}" ${layer === 2 ? 'stroke-dasharray="7 3"' : ''}/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, layer, a.n, a.d, a.L, a.sp) : (layer === 2 ? 'ש.2 ' : '') + (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`) + ` L=${Lcm(a.L)}`, clr, 10.5);
+        s += `<line class="barhit" data-bar="${f}:a${F.adds.indexOf(a)}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="${layer === 2 ? 3 : 2}" ${layer === 2 ? 'stroke-dasharray="7 3"' : ''}/><line class="barhit" data-bar="${f}:a${F.adds.indexOf(a)}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="transparent" stroke-width="12"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, layer, a.n, a.d, a.L, a.sp) : (layer === 2 ? 'ש.2 ' : '') + (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`) + ` L=${Lcm(a.L)}`, clr, 10.5);
         if (prev && prev.bot < a.top + 1e-6) { const xp = x0 + (f === 'out' ? -1 : 1) * (shift ? 0 : 7), xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(Math.min(prev.bot, a.top) > 0 ? a.top : a.top)}H${xb}M${xa} ${Y(prev.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>`; }
         // reference dimension for short bars: distance from the nearest anchor head / excavation / toe
         if (a.ref && !a.ref.fixed && a.ref.dist > 0.005) { const ye = Y(a.ref.end === 'top' ? a.top : a.bot), yr = Y(a.ref.y), xd = x + 8;
@@ -1744,6 +1745,11 @@ function scheme(m, fr, sol, W = 270) {
       if (y > m.base + 0.05) s += `<path d="M${xe + 14} ${Y(y)}H${xe + 3}m4 -3l-4 3l4 3" stroke="var(--ink-2)" fill="none" stroke-width="1"/>` + lbl(xe + 16, Y(y) + 3, fu(p.e, 1), 'var(--ink-2)', 'start', 'font-size="9"');
       prevE = p.e; prevY = y; }); }
   const pb = P[P.length - 1];
+  // heights of each soil layer from ground to the bottom support, for a quick check by hand (h1, h2 … in metres)
+  { const yG = Math.min(m.gl, m.top), cuts = [yG, ...m.layers.slice(1).map(l => l.top).filter(y => y < yG - 0.05 && y > m.base + 0.05), m.base], xd = x + (pb.s + pb.e) * sx * 0.42;
+    if (cuts.length >= 2 && yG > m.base) { s += `<line x1="${xd}" x2="${xd}" y1="${Y(yG)}" y2="${Y(m.base)}" stroke="var(--ink)" stroke-width=".9"/>`;
+      cuts.forEach(y => s += `<path d="M${xd - 5} ${Y(y) + 5}l10 -10" stroke="var(--ink)" stroke-width="1.1"/>`);
+      for (let i = 0; i < cuts.length - 1; i++) { const h = cuts[i] - cuts[i + 1], ym = (Y(cuts[i]) + Y(cuts[i + 1])) / 2; if (Y(cuts[i + 1]) - Y(cuts[i]) > 14) s += lbl(xd - 5, ym + 4, `h${'₁₂₃₄₅₆₇₈₉'[i] || i + 1}=${h.toFixed(2)}`, 'var(--ink)', 'end', 'font-size="10.5" font-weight="600"'); } } }
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--temp)');
   if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · ברירת מחדל משרדית 1.5 t/m²', 'var(--crit)', 'start');
   s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `Σ K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
@@ -2156,7 +2162,7 @@ function tabLayout(j) {
   const m = j.m, sol = j.sol, fr = frame(m);
   const cv = ['out', 'in'].map(f => Math.min(...sol.L.cover[f].filter(x => x.need > 1).map(x => x.have / x.need), 9)), okc = Math.min(...cv) >= 0.999;
   const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
-  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
+  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו · לחיצה על מוט פותחת אותו לעריכה</span><button type="button" class="primary" data-goedit>✎ ערוך ברזל</button></div>
   <div class="row">${section(m, fr, sol, secW(sol))}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
   ${barEditor(j)}${tabList(j)}`;
 }
@@ -2191,10 +2197,10 @@ function barEditor(j) {
   const lenIn = (key, L) => `<input type="number" step="5" data-be="${key}:L" value="${Math.round(L * 100)}" style="width:76px">`;
   let rows = '';
   for (const f of ['out', 'in']) { const F = sol.L.faces[f], fn = f === 'out' ? 'ב.ח' : 'ב.פ', em = E[f] || {};
-    rows += `<tr class="${em.main ? 'edited' : ''}"><td><b>${fn}</b> ראשי</td><td>${dSel(`${f}:main`, F.d)}</td><td>${sSel(`${f}:main`, pile ? F.n : F.sp)}</td><td colspan="3" class="hint">לכל המוטות הראשיים בפן · חפייה ${Lcm(F.lap)}</td></tr>`;
-    F.pieces.forEach((p, i) => rows += `<tr class="${p.edited ? 'edited' : ''}"><td>${fn} ראשי · מוט ${i + 1}</td><td></td><td></td><td>${num(`${f}:p${i}`, 'bot', p.bot)}</td><td>${num(`${f}:p${i}`, 'top', p.top)}</td><td>${lenIn(`${f}:p${i}`, p.L)}</td></tr>`);
-    F.adds.forEach((a, i) => rows += `<tr class="${a.edited ? 'edited' : ''}"><td>${a.layer === 2 ? 'ש.2 ' : ''}${fn} תוספת ${i + 1}</td><td>${dSel(`${f}:a${i}`, a.d)}</td><td>${sSel(`${f}:a${i}`, pile ? a.n : a.sp)}</td><td>${num(`${f}:a${i}`, 'bot', a.bot)}</td><td>${num(`${f}:a${i}`, 'top', a.top)}</td><td>${lenIn(`${f}:a${i}`, a.L)}</td></tr>`); }
-  return `<details class="panel" ${j.editOpen ? 'open' : ''} data-edopen><summary style="cursor:pointer"><b>✎ ערוך ברזל ידנית</b> <span class="hint">· קוטר, פסיעה ואורכים. כל שינוי נבדק מיד מול הנדרש${nEd ? ` · <b style="color:var(--accent)">${nEd} שינויים ידניים</b>` : ''}</span></summary>
+    rows += `<tr data-row="${f}:main" class="${em.main ? 'edited' : ''}"><td><b>${fn}</b> ראשי</td><td>${dSel(`${f}:main`, F.d)}</td><td>${sSel(`${f}:main`, pile ? F.n : F.sp)}</td><td colspan="3" class="hint">לכל המוטות הראשיים בפן · חפייה ${Lcm(F.lap)}</td></tr>`;
+    F.pieces.forEach((p, i) => rows += `<tr data-row="${f}:p${i}" class="${p.edited ? 'edited' : ''}"><td>${fn} ראשי · מוט ${i + 1}</td><td></td><td></td><td>${num(`${f}:p${i}`, 'bot', p.bot)}</td><td>${num(`${f}:p${i}`, 'top', p.top)}</td><td>${lenIn(`${f}:p${i}`, p.L)}</td></tr>`);
+    F.adds.forEach((a, i) => rows += `<tr data-row="${f}:a${i}" class="${a.edited ? 'edited' : ''}"><td>${a.layer === 2 ? 'ש.2 ' : ''}${fn} תוספת ${i + 1}</td><td>${dSel(`${f}:a${i}`, a.d)}</td><td>${sSel(`${f}:a${i}`, pile ? a.n : a.sp)}</td><td>${num(`${f}:a${i}`, 'bot', a.bot)}</td><td>${num(`${f}:a${i}`, 'top', a.top)}</td><td>${lenIn(`${f}:a${i}`, a.L)}</td></tr>`); }
+  return `<details class="panel" id="bared" ${j.editOpen !== false ? 'open' : ''} data-edopen><summary style="cursor:pointer"><b>✎ ערוך ברזל ידנית</b> <span class="hint">· קוטר, פסיעה ואורכים. כל שינוי נבדק מיד מול הנדרש${nEd ? ` · <b style="color:var(--accent)">${nEd} שינויים ידניים</b>` : ''}</span></summary>
     <div class="tscroll" style="margin-top:10px"><table class="bed"><thead><tr><th>מוט</th><th>קוטר</th><th>${pile ? 'מס׳ מוטות' : 'פסיעה'}</th><th>ממפלס</th><th>עד מפלס</th><th>L (ס״מ)</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="footer" style="justify-content:flex-start"><button type="button" data-bereset ${nEd ? '' : 'disabled'}>↺ אפס שינויים (חזרה לפריסה המומלצת)</button><span class="hint">שינוי אורך מזיז את ראש המוט; שינוי מפלס משנה את האורך.</span></div></details>`;
 }
@@ -2264,12 +2270,14 @@ const curJob = () => S.jobs[S.cur];
 function keepOver(j, k, v) { j.over = j.over || { top: {}, sec: {} }; if (k.startsWith('sec.')) j.over.sec[k.slice(4)] = v; else if (k.includes('.')) { const [a, b] = k.split('.'); j.over.top[a] = { ...(j.over.top[a] || {}), [b]: v }; } else j.over.top[k] = v; }
 const app = $('#app');
 app.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw],[data-bereset]'); if (!t) return;
+  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw],[data-bereset],[data-goedit],[data-bar]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
   if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
   if (t.dataset.rmd) { const id = t.dataset.rmd; S.seen?.delete(S.drawings.find(d => d.id === id)?.key); S.drawings = S.drawings.filter(d => d.id !== id); for (const k in S.assign) if (k.startsWith(id + ':')) delete S.assign[k]; S.jobs = S.jobs.filter(j => !j.sec || S.drawings.some(d => d.sections.includes(j.sec))); S.cur = 0; render(); return; }
   if (t.dataset.sw) { const [k, id] = t.dataset.sw.split(':'); switchType(k, id); return; }
+  if ('goedit' in t.dataset || t.dataset.bar) { const d = document.getElementById('bared'); if (!d) return; d.open = true; const r = t.dataset.bar && d.querySelector(`[data-row="${t.dataset.bar}"]`);
+    (r || d).scrollIntoView({ behavior: 'smooth', block: 'center' }); if (r) { r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1400); r.querySelector('input,select')?.focus({ preventScroll: true }); } return; }
   if ('bereset' in t.dataset) { const j = curJob(); j.barEdits = null; j.editOpen = true; resetJob(j); render(); showMsg('השינויים הידניים אופסו: חזרה לפריסה המומלצת.', 'ok'); return; }
   if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.srcs = {}; S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
