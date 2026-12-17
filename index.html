@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:57 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 10:09 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:57 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 10:09 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-17 09:57';
+window.BUILD = '2026-12-17 10:09';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -2162,7 +2162,7 @@ function tabLayout(j) {
   const m = j.m, sol = j.sol, fr = frame(m);
   const cv = ['out', 'in'].map(f => Math.min(...sol.L.cover[f].filter(x => x.need > 1).map(x => x.have / x.need), 9)), okc = Math.min(...cv) >= 0.999;
   const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
-  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו · לחיצה על מוט פותחת אותו לעריכה</span><button type="button" class="primary" data-goedit>✎ ערוך ברזל</button></div>
+  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו · לחיצה על מוט פותחת אותו לעריכה</span><span style="display:flex;gap:6px"><button type="button" class="primary" data-goedit>✎ ערוך ברזל</button><button type="button" data-bereset ${(sol.L.edited || []).length ? '' : 'disabled'} title="חזרה לפריסה המומלצת">↺ אפס שינויים${(sol.L.edited || []).length ? ` (${sol.L.edited.length})` : ''}</button></span></div>
   <div class="row">${section(m, fr, sol, secW(sol))}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
   ${barEditor(j)}${tabList(j)}`;
 }
