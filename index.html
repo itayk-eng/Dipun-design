@@ -13,7 +13,7 @@
 --bg:light-dark(#f3f5f4,#121617);--surface:light-dark(#fff,#1a1f21);--surface-2:light-dark(#eef1f0,#222829);--ink:light-dark(#172024,#eef2f1);--ink-2:light-dark(#48545a,#b9c3c4);--muted:light-dark(#6f7b83,#8b979a);
 --line:light-dark(#d6dcdb,#333b3d);--grid:light-dark(#e7ebea,#283032);--accent:light-dark(#1d5a82,#6fb0dd);--accent-ink:light-dark(#fff,#0d1a22);--accent-soft:light-dark(#dde9f2,#1d3342);
 --s1:light-dark(#2a78d6,#4f98ec);--s2:light-dark(#128a5c,#2fbf86);--wl:light-dark(#8a949a,#7b878b);--env:light-dark(#f2dccb,#4a3326);--envl:light-dark(#c2521b,#ef7a45);
---anchor:light-dark(#d2551f,#ef7a45);--wall:light-dark(#22292c,#dfe6e6);--soil:light-dark(#dccca6,#4a3f2f);--soil-l:light-dark(#ece3cf,#36312a);--water:light-dark(#2a78d6,#4f98ec);--temp:light-dark(#e8a23a,#e0a326);
+--anchor:light-dark(#d2551f,#ef7a45);--wall:light-dark(#22292c,#dfe6e6);--soil:light-dark(#dccca6,#4a3f2f);--soil-l:light-dark(#ece3cf,#36312a);--water:light-dark(#2a78d6,#4f98ec);--temp:light-dark(#3f9b4f,#5fc06d);
 --bout:light-dark(#1d5a82,#6fb0dd);--bin:light-dark(#8a3fb5,#c393e6);--good:light-dark(#0b8a0b,#2fbf2f);--warn:light-dark(#a86f00,#e0a326);--crit:light-dark(#c62f2f,#e66767);
 --fb:"Heebo","Segoe UI",Arial,sans-serif;--fm:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--r:6px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:40 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:47 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,9 +74,16 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:40 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:47 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
+<script>
+// a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
+window.BUILD = '2026-12-17 09:47';
+(async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
+  const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
+  if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
+</script>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
 
 <style>
@@ -651,7 +658,7 @@ function buildModel(R, name) {
   }
   return {
     name, runId: R.meta.runId || name, program: R.meta.program || '', unitsRep: R.meta.units || '',
-    top, gl, exc, toe, base, layers, gw, wt, q: q > 0 ? q : 1.5 * GW, anchors, props, env, EI: (R.wall.EI || 0) * kn, I,
+    top, gl, exc, toe, base, layers, gw, wt, q: Math.max(q > 0 ? q : 0, 1.5 * GW), qWallap: q, anchors, props, env, EI: (R.wall.EI || 0) * kn, I,
     basePin: true, baseFix: false,  // office default: pinned at the bottom; the engineer ticks 'fixed' when wanted (both = envelope)
     s1: { K: 'Ka', on: false }, s2: { K: 'K0', on: true, slabs: slabs.map(y => ({ y, on: true })), slabSrc },
     wallapOn: true, gWallap: 1.4,
@@ -1666,7 +1673,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
   const tag = (f, layer) => (layer === 2 ? 'ש.2 ' : '') + (f === 'out' ? 'ב.ח' : 'ב.פ');
   const bt = (f, layer, n, d, Lm, sp) => `${tag(f, layer)} ${pile ? `${n}Ø${d}` : `Ø${d}@${cmS(sp)}`} L=${Lcm(Lm)}`;
   const has = (f, l) => L.faces[f].adds.some(a => (a.layer || 1) === l), nC = ['out', 'in'].reduce((t, f) => t + has(f, 1) + has(f, 2), 0);
-  const R0 = xw0 - 82, fit = Math.min(1, (R0 - 16) / (2 * 13 + nC * 32 + 40)), MAIN = 13 * Math.max(fit, 0.8), STEP = 32 * fit, GAP = 40 * fit;
+  const R0 = xw0 - 82, fit = Math.min(1, (R0 - 16) / (2 * 16 + nC * 44 + 46)), MAIN = 16 * Math.max(fit, 0.8), STEP = 44 * fit, GAP = 46 * fit;
   const pos = { out: {}, in: {} }; let x = R0;
   pos.out.main = [x, x - MAIN]; x -= MAIN;
   if (has('out', 1)) { x -= STEP; pos.out[1] = x; } if (has('out', 2)) { x -= STEP; pos.out[2] = x; }
@@ -1677,7 +1684,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
     const F = L.faces[f], clr = f === 'out' ? 'var(--bout)' : 'var(--bin)', P = pos[f];
     // main pieces alternate between the two main columns so every lap is visible; the outer column is nearest the face
     F.pieces.forEach((p, i) => { const x = P.main[i % 2], y1 = Y(p.top), y2 = Y(p.bot);
-      s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.2"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 9);
+      s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.2"/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, 1, F.n, F.d, p.L, F.sp) : (pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`) + ` L=${Lcm(p.L)}`, clr, 10.5);
       if (i) { const xp = P.main[(i - 1) % 2], xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(F.pieces[i - 1].top)}H${xb}M${xa} ${Y(p.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>` + vtxt(xb + 4, (Y(F.pieces[i - 1].top) + Y(p.bot)) / 2, `חפייה ${Lcm(F.lap)}`, 'var(--anchor)', 9); } });
     for (const layer of [1, 2]) {
       const A = F.adds.filter(a => (a.layer || 1) === layer).sort((p, q) => q.top - p.top); if (!A.length) continue;
@@ -1686,7 +1693,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
         // bars of one column that overlap (lapped pieces) step aside by 7 px so they never read as one bar
         const prev = A[i - 1], shift = prev && prev.bot < a.top + 1e-6 ? ((A.slice(0, i).filter((q, k) => A[k + 1] && A[k + 1].top > q.bot - 1e-6).length) % 2 ? 7 : 0) : 0;
         const x = x0 + (f === 'out' ? -shift : shift), y1 = Y(a.top), y2 = Y(a.bot);
-        s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="${layer === 2 ? 3 : 2}" ${layer === 2 ? 'stroke-dasharray="7 3"' : ''}/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, layer, a.n, a.d, a.L, a.sp) : (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`) + ` L=${Lcm(a.L)}`, clr, 9.5);
+        s += `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="${layer === 2 ? 3 : 2}" ${layer === 2 ? 'stroke-dasharray="7 3"' : ''}/>` + vtxt(x - 5, (y1 + y2) / 2, y2 - y1 > 150 ? bt(f, layer, a.n, a.d, a.L, a.sp) : (layer === 2 ? 'ש.2 ' : '') + (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`) + ` L=${Lcm(a.L)}`, clr, 10.5);
         if (prev && prev.bot < a.top + 1e-6) { const xp = x0 + (f === 'out' ? -1 : 1) * (shift ? 0 : 7), xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(Math.min(prev.bot, a.top) > 0 ? a.top : a.top)}H${xb}M${xa} ${Y(prev.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>`; }
         // reference dimension for short bars: distance from the nearest anchor head / excavation / toe
         if (a.ref && !a.ref.fixed && a.ref.dist > 0.005) { const ye = Y(a.ref.end === 'top' ? a.top : a.bot), yr = Y(a.ref.y), xd = x + 8;
@@ -1737,8 +1744,8 @@ function scheme(m, fr, sol, W = 270) {
       if (y > m.base + 0.05) s += `<path d="M${xe + 14} ${Y(y)}H${xe + 3}m4 -3l-4 3l4 3" stroke="var(--ink-2)" fill="none" stroke-width="1"/>` + lbl(xe + 16, Y(y) + 3, fu(p.e, 1), 'var(--ink-2)', 'start', 'font-size="9"');
       prevE = p.e; prevY = y; }); }
   const pb = P[P.length - 1];
-  if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
-  if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · מינימום משרדי 1.5 t/m²', 'var(--crit)', 'start');
+  if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--temp)');
+  if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · ברירת מחדל משרדית 1.5 t/m²', 'var(--crit)', 'start');
   s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `Σ K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
   if (pb.w > 0) s += lbl(x + (pb.s + pb.e + pb.w) * sx, Y(m.base) + 25, `מים ${fu(pb.w, 1)}`, 'var(--water)', 'end');
   // water table level beside its arrow
@@ -2059,7 +2066,7 @@ function exportSheet(j, scale) {
   const m = j.m, sol = j.sol, u = U(), k = (1000 / scale) * 96 / 25.4;      // px per m on paper (CSS px = 1/96 in)
   const yMax = Math.max(m.top, m.gl) + 1.2, yMin = m.toe - 0.7, H = (yMax - yMin) * k + PT + PB;
   const fr = { yMax, yMin, Y: y => PT + (yMax - y) * k, k, exact: true };
-  const keep = PH; PH = H; const svg = section(m, fr, sol, 560).replace(/<figure[^>]*>|<\/figure>|<figcaption>[\s\S]*?<\/figcaption>/g, ''); PH = keep;
+  const keep = PH; PH = H; const svg = section(m, fr, sol, Math.max(560, secW(sol) + 130)).replace(/<figure[^>]*>|<\/figure>|<figcaption>[\s\S]*?<\/figcaption>/g, ''); PH = keep;
   const rows = barList(j).map(b => `<tr><td>${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}</td><td>${m.sec.type === 'pile' ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td>${Lcm(b.L)}</td><td>${el(b.bot)}</td><td>${el(b.top)}</td><td>${esc(b.ref)}</td></tr>`).join('');
   const st = sol.stir.zones.map(z => `<tr><td>Ø${z.d}@${cmS(z.sp)}</td><td>${el(z.top)}</td><td>${el(z.bot)}</td><td>${Lcm(z.top - z.bot)}</td></tr>`).join('');
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n');
@@ -2150,7 +2157,7 @@ function tabLayout(j) {
   const cv = ['out', 'in'].map(f => Math.min(...sol.L.cover[f].filter(x => x.need > 1).map(x => x.have / x.need), 9)), okc = Math.min(...cv) >= 0.999;
   const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
   return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו</span></div>
-  <div class="row">${section(m, fr, sol, 430)}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
+  <div class="row">${section(m, fr, sol, secW(sol))}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
   ${barEditor(j)}${tabList(j)}`;
 }
 // manual changes to the optimum layout: diameter, spacing / count and the ends of every bar, re-checked at once
@@ -2174,6 +2181,7 @@ function barEdit(t) {
     d.querySelector('[data-u]').onclick = () => { d.remove(); j.barEdits = JSON.parse(undo); resetJob(j); render(); };
     d.querySelector('[data-k]').onclick = () => d.remove(); }
 }
+const secW = sol => { const L = sol.L, n = ['out', 'in'].reduce((t, f) => t + [1, 2].filter(l => L.faces[f].adds.some(a => (a.layer || 1) === l)).length, 0); return 430 + Math.max(0, n - 1) * 70; };
 function barEditor(j) {
   const m = j.m, sol = j.sol, pile = m.sec.type === 'pile', E = j.barEdits || {}, nEd = (sol.L.edited || []).length;
   const DI = [16, 20, 25, 28, 32], SP = [0.10, 0.15, 0.20];
