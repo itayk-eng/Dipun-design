@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:20 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 09:24 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,7 +74,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 09:20 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-17 09:24 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';});</script>
@@ -1714,7 +1714,7 @@ function scheme(m, fr, sol, W = 270) {
     const ym = (Y(yt) + Y(yb)) / 2; if (Y(yb) - Y(yt) > 22) s += lbl(W - 4, ym - 2, l.name, 'var(--ink)', 'end', 'font-size="10"') + lbl(W - 4, ym + 11, `γ ${fu(l.g, 2)} · ${m.s2.K === 'K05' ? 'K0 0.5' : (m.s2.K === 'Ka' ? 'Ka ' + l.Ka : 'K0 ' + l.K0)}`, 'var(--ink)', 'end', 'font-size="10" font-weight="700"'); });
   // control value at each soil interface: a small arrow with the build-up, e.g. "0.44·1.80·8.80 = 7.0" or "7.0 + 0.41·1.90·2.6 = 9.0"
   { let prevE = 0, prevY = Math.min(m.gl, m.top);
-    m.layers.forEach((l, li) => { const nx = m.layers[li + 1]; if (!nx) return; const y = nx.top; if (!(y < Math.min(m.gl, m.top) - 0.05 && y > m.base + 0.05)) { if (y >= Math.min(m.gl, m.top)) prevY = Math.min(prevY, Math.min(m.gl, m.top)); return; }
+    m.layers.forEach((l, li) => { const nx = m.layers[li + 1], last = !nx || nx.top <= m.base + 0.05; if (l.top <= m.base + 0.05 && li) return; const y = last ? m.base : nx.top; if (!last && !(y < Math.min(m.gl, m.top) - 0.05)) return;
       const p = pressureAt(m, y, m.s2.K), K = m.s2.K === 'K05' ? 0.5 : m.s2.K === 'Ka' ? l.Ka : l.K0, h = prevY - y;
       const txt = `${prevE > 0.005 ? fu(prevE, 1) + ' + ' : ''}${K}·${fu(l.g, 2)}·${h.toFixed(2)} = ${fu(p.e, 1)}`, xe = x + (p.s + p.e) * sx;
       // inside the upper layer, just above the interface, ending in a small arrow at the edge of the pressure
@@ -1723,7 +1723,7 @@ function scheme(m, fr, sol, W = 270) {
   const pb = P[P.length - 1];
   if (pb.s > 0) s += lbl(x + pb.s * sx / 2, Y(m.top) - 4, `K·q ${fu(pb.s, 2)}`, 'var(--warn)');
   if (m.qOn !== false && m.qFromOffice && Math.abs(m.q - 1.5 * GW) < 0.01) s += lbl(x + 2, Y(m.top) - 16, 'עומס זה לא קיים בדוח WALLAP · מינימום משרדי 1.5 t/m²', 'var(--crit)', 'start');
-  s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
+  s += lbl(x + (pb.s + pb.e) * sx, Y(m.base) + 13, `Σ K·γ·h ${fu(pb.e, 1)}`, 'var(--ink-2)', 'end');
   if (pb.w > 0) s += lbl(x + (pb.s + pb.e + pb.w) * sx, Y(m.base) + 25, `מים ${fu(pb.w, 1)}`, 'var(--water)', 'end');
   // water table level beside its arrow
   if (m.wt < m.gl && m.wt > m.base) s += `<line x1="${x}" x2="${W - 26}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="4 3" stroke-width=".8"/><path d="M${W - 31} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>` + lbl(W - 34, Y(m.wt) - 3, `מ״ת \u2066${el(m.wt)}\u2069`, 'var(--water)', 'end');
