@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-17 10:17 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 09:58 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-17 10:17 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-20 09:58 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-17 10:17';
+window.BUILD = '2026-12-20 09:58';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -273,6 +273,8 @@ iframe#reader{background:#fff!important}
 /* source picker in the check step: two neutral colours that only show which source is in use (not right / wrong) */
 .seg.pick button.pk-w[aria-pressed=true]{background:#2b5fa8;color:#fff;font-weight:600}
 .seg.pick button.pk-d[aria-pressed=true]{background:#6a4c9c;color:#fff;font-weight:600}
+.seg.pick button.pk-m[aria-pressed=true]{background:#4b5560;color:#fff;font-weight:600}
+.maninp{width:96px;margin-inline-start:6px;vertical-align:middle;direction:ltr}
 table.bed td{vertical-align:middle}table.bed select,table.bed input{min-height:28px;padding:3px 6px;direction:ltr}table.bed tr.edited td{background:color-mix(in srgb,var(--accent) 9%,transparent)}table.bed tr.edited td:first-child{box-shadow:inset -2px 0 0 var(--accent)}
 .barhit{cursor:pointer}table.bed tr.flash td{background:color-mix(in srgb,var(--warn) 30%,transparent)!important;transition:background .3s}
 @media print{.side,.topbar{display:none}.shell{display:block}}
@@ -659,7 +661,7 @@ function buildModel(R, name) {
   }
   return {
     name, runId: R.meta.runId || name, program: R.meta.program || '', unitsRep: R.meta.units || '',
-    top, gl, exc, toe, base, layers, gw, wt, q: Math.max(q > 0 ? q : 0, 1.5 * GW), qWallap: q, anchors, props, env, EI: (R.wall.EI || 0) * kn, I,
+    top, gl, exc, toe, base, layers, gw, wt, q: Math.max(q > 0 ? q : 0, 1.5 * GW), qWallap: q, wExc: exc, anchors, props, env, EI: (R.wall.EI || 0) * kn, I,
     basePin: true, baseFix: false,  // office default: pinned at the bottom; the engineer ticks 'fixed' when wanted (both = envelope)
     s1: { K: 'Ka', on: false }, s2: { K: 'K0', on: true, slabs: slabs.map(y => ({ y, on: true })), slabSrc },
     wallapOn: true, gWallap: 1.4,
@@ -920,6 +922,7 @@ function solve(m) {
   // final state with K0 from the report: the office expects K0 = 0.5, any other value is flagged for the engineer
   const k0x = m.s2.K === 'K0' ? m.layers.filter((l, i) => (i === 0 || l.top > m.toe) && Math.abs(l.K0 - 0.5) > 0.005 && (m.layers[i - 1]?.top ?? Infinity) > m.toe) : [];
   if (k0x.length) warn.push(`K0 בדוח שונה מ-0.5: ${k0x.map(l => `${l.name} K0 = ${l.K0}`).join(', ')}. המצב הסופי חושב לפי הדוח; לבדיקת המהנדס.`);
+  if (m.wExc != null && m.base < m.wExc - 0.05) warn.push(`מפלס החפירה הסופי ${m.base.toFixed(2)} נמוך ממפלס החפירה ב-WALLAP (${m.wExc.toFixed(2)}). מתחת ל-${m.wExc.toFixed(2)} אין מעטפת WALLAP, והתכן שם לפי הסכמה הסטטית הסופית בלבד.`);
   if (stir.short) warn.push(pile ? `ספירלה Ø${stir.short.d}@10 לא מספיקה לגזירה. יש להגדיל את החתך או את קוטר הספירלה.` : `חישוקים Ø${stir.short.d}@10 עם ${stir.short.legs} רגליים לא מספיקים לגזירה. יש להוסיף קלמרות או לעבור לקוטר ${stir.short.next || 'גדול יותר'}.`);
   if (m.s2.on && !hasSlab) warn.push('לא הוגדרו תקרות כסמכים, ולכן המצב הסופי לא חושב. התכן לפי WALLAP בלבד.');
   if (rows.some(r => !r.okM)) warn.push('בחלק מהמפלסים החתך אינו מספיק לכפיפה גם בזיון מרבי. יש להגדיל את החתך.');
@@ -1615,6 +1618,12 @@ function buildJobModel(j) {
     if (use('top', d.top)) m.top = d.top; if (use('gl', d.gl)) m.gl = d.gl; if (use('toe', d.toe)) m.toe = d.toe;
     if (use('exc', d.exc)) { m.exc = d.exc; m.base = d.exc; }
     if (use('wt', d.wt)) m.wt = d.wt;
+  }
+  // levels set by hand win over both sources
+  { const M = j.man || {}, on = k => P[k] === 'm' && M[k] != null && isFinite(M[k]);
+    if (on('top')) m.top = M.top; if (on('gl')) m.gl = M.gl; if (on('toe')) m.toe = M.toe; if (on('wt')) m.wt = M.wt;
+    if (on('exc')) { m.exc = M.exc; m.base = M.exc; m.excManual = true; } }
+  if (d) {
     // anchors: levels by the choice above; angle from the drawing only; force along the anchor axis = WALLAP horizontal
     // component over cos of the worse (steeper) of the two angles, rounded to whole tonnes
     const da = d.anchors, wa = m.anchors, pr = pairAnchors(wa, da);
@@ -1848,8 +1857,14 @@ const needsAck = (j, rows) => rows.some(r => r.cnt) || (j.mt && j.mt.cat === 'no
 function stepCheck() {
   const stc = { ok: ['good', '✓ תואם'], y: ['sy', 'החמרה (לטובה)'], o: ['so', 'לבחון מיד'], r: ['sr', 'קריטי'], miss: ['sr', '— חסר'] };
   const out = S.jobs.map((j, ji) => {
-    const rows = checks(j), nW = rows.filter(r => r.st !== 'ok').length;
-    const pick = (r) => r.noPick ? '<span class="hint">דוח</span>' : r.st === 'miss' || !j.sec ? '<span class="hint">WALLAP</span>' : `<div class="seg pick">${[['w', 'WALLAP'], ['d', 'תכנית']].map(([v, t]) => `<button type="button" class="pk-${v}" data-pick="${ji}:${r.key}:${v}" aria-pressed="${j.pick[r.key] === v}">${t}</button>`).join('')}</div>`;
+    const rows = checks(j).map(r => j.pick[r.key] === 'm' && (j.man || {})[r.key] != null ? { ...r, note: `נקבע ידנית: ${el(j.man[r.key])} (גובר על WALLAP ועל התכנית). ${r.note || ''}`, manual: true } : r), nW = rows.filter(r => r.st !== 'ok').length;
+    // a level can also be set by hand (e.g. the final excavation below the last anchored stage)
+    const MAN = ['top', 'gl', 'exc', 'toe', 'wt'];
+    const pick = (r) => { if (r.noPick) return '<span class="hint">דוח</span>';
+      const opts = [['w', 'WALLAP'], ...(j.sec && r.st !== 'miss' ? [['d', 'תכנית']] : []), ...(MAN.includes(r.key) ? [['m', 'ידני']] : [])];
+      if (opts.length === 1) return '<span class="hint">WALLAP</span>';
+      const cur = j.pick[r.key] === 'm' ? 'm' : j.pick[r.key];
+      return `<div class="seg pick">${opts.map(([v, t]) => `<button type="button" class="pk-${v}" data-pick="${ji}:${r.key}:${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>${cur === 'm' ? `<input type="number" step="0.05" class="maninp" data-man="${ji}:${r.key}" value="${(j.man || {})[r.key] ?? ''}" placeholder="מפלס" aria-label="מפלס ידני">` : ''}`; };
     const body = rows.map(r => `<tr class="sev-${r.st}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
       + (r.det ? r.det.map(d => `<tr class="sub sev-${d.st}"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${stc[d.st][1]}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
@@ -2149,6 +2164,7 @@ function tabScheme(j) {
     <div class="form">
       <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-setc="qOn" ${m.qOn !== false ? 'checked' : ''}> עומס זמני מלבני, מפורס אחיד לכל גובה הקיר ${j.rep.m0.q > 0 ? `<span class="chip">בדוח WALLAP: ${fu(j.rep.m0.q, 2)} ${u.P}</span>` : '<span class="chip warn">לא קיים בדוח WALLAP · נלקח המינימום המשרדי 1.5 t/m²</span>'}</label>
       <label>q (${u.P})<input type="number" data-set="q" data-u="1" value="${fx(m.q * u.f, 2)}" step="0.1"></label>
+      <label>מפלס חפירה סופי · סמך תחתון (מ׳)<input type="number" step="0.05" data-man="${S.jobs.indexOf(j)}:exc" value="${m.exc}"></label>
       <label>מי תהום בצד הקרקע (מ׳)<input type="number" data-set="wt" value="${m.wt}" step="0.05"></label>
       <label>מקדם מים בהרס<select data-set="gW">${[[1.25, '1.25 · ברירת מחדל'], [1.4, '1.4'], [1.6, '1.6'], [2, '2.0']].map(([v, t]) => `<option value="${v}" ${Math.abs(m.gW - v) < 1e-9 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="hint" style="align-self:end">${m.wt > m.base ? `לחץ מים משולשי מ-${el(m.wt)} עד ${el(m.base)}, לפי דוח הקרקע.` : 'מי התהום מתחת לסמך התחתון: אין לחץ מים בסכמה.'}</div>
@@ -2292,7 +2308,9 @@ app.addEventListener('click', ev => {
   if ('bereset' in t.dataset) { const j = curJob(); j.barEdits = null; j.editOpen = true; resetJob(j); render(); showMsg('השינויים הידניים אופסו: חזרה לפריסה המומלצת.', 'ok'); return; }
   if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.srcs = {}; S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
-  if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v; resetJob(j); render(); return; }
+  if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v;
+    if (v === 'm') { j.man = j.man || {}; if (j.man[key] == null) { const mm = j.m || buildJobModel(j); j.man[key] = key === 'exc' ? mm.exc : mm[key]; } }
+    resetJob(j); render(); if (v === 'm') document.querySelector(`[data-man="${ji}:${key}"]`)?.focus(); return; }
   if ('run' in t.dataset) { S.jobs.forEach(j => { j.approved = true; resetJob(j); }); S.step = 5; S.cur = 0; S.tab = 'scheme'; showMsg(''); render(); return; }
   if (t.dataset.job) { S.cur = +t.dataset.job; render(); return; }
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
@@ -2332,6 +2350,7 @@ app.addEventListener('change', ev => {
   if (t.dataset.setc) { const j = curJob(); keepOver(j, t.dataset.setc, t.checked); resetJob(j); render(); return; }
   if (t.dataset.sett) { const j = curJob(); if (listOf(t.value).length) { keepOver(j, t.dataset.sett, listOf(t.value).join(',')); resetJob(j); render(); } return; }
   if (t.dataset.be) { barEdit(t); return; }
+  if (t.dataset.man) { const [ji, key] = t.dataset.man.split(':'), j = S.jobs[+ji] || curJob(), v = parseFloat(t.value); if (!isFinite(v)) return; j.man = j.man || {}; j.man[key] = v; j.pick[key] = 'm'; resetJob(j); render(); return; }
   if (t.dataset.set) { const j = curJob(); let v = t.tagName === 'SELECT' && isNaN(+t.value) ? t.value : parseFloat(t.value); if (typeof v === 'number' && isNaN(v)) return;
     if (t.dataset.u) v /= U().f; if (t.dataset.pct) v /= 100; if (t.dataset.tcm) v *= GW * 10; keepOver(j, t.dataset.set, v); resetJob(j); render(); }
 });
