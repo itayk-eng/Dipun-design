@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 12:40 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 14:27 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-20 12:40 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-20 14:27 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-20 12:40';
+window.BUILD = '2026-12-20 14:27';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1933,7 +1933,8 @@ function stepResults() {
     <div class="kpi"><span class="l">ב.ח · ב.פ (ראשי)</span><span class="v" style="font-size:18px">${bars('out')} · ${bars('in')}</span><span class="s">${['out', 'in'].reduce((a, f) => a + F[f].adds.length, 0)} תוספות ברזל${['out', 'in'].some(f => F[f].adds.some(a => a.layer === 2)) ? ' · כולל שכבה 2' : ''} · חפייה ${Lcm(F.out.lap)}</span></div>
   </div>
   <div class="bigtabs" role="tablist">${tabs.map(([k, t, sub], i) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}"><b>${i + 1}</b><span>${t}<small>${sub}</small></span></button>`).join('')}</div>
-  <div class="sheet">${({ scheme: tabScheme, rebar: tabLayout, calc: tabRebar, crack: tabCrack })[S.tab](j)}</div>`;
+  <div class="sheet">${({ scheme: tabScheme, rebar: tabLayout, calc: tabRebar, crack: tabCrack })[S.tab](j)}</div>
+  <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px"><div><b>דוח חישובים לבדיקה</b> <span class="hint">כל הנתונים, הנוסחאות עם הצבת מספרים, והבדיקות ההנדסיות לפי הסדר. נפתח בחלון חדש, להדפסה או לשמירה כ-PDF.</span></div><button type="button" class="primary" data-report>הפקת דוח חישובים</button></div>`;
 }
 // plain-language account of the loads and factors, with the values at the bottom support
 function loadsNote(j, mode) {
@@ -2179,7 +2180,7 @@ function exportSheet(j, scale) {
 function exportBar(j) {
   const d = j.scale || defScale(j.m);
   return `<div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><b>ייצוא PDF של החתך והברזל</b> <span class="hint">בקנה מידה אמיתי. ברירת המחדל לפי גובה החתך: 1:${defScale(j.m)}</span></div>
-    <div style="display:flex;gap:8px;align-items:center"><div class="seg">${[25, 50, 100].map(v => `<button type="button" data-scale="${v}" aria-pressed="${d === v}">1:${v}</button>`).join('')}</div><button type="button" class="primary" data-export>ייצוא PDF</button></div></div>`;
+    <div style="display:flex;gap:8px;align-items:center"><div class="seg">${[25, 50, 100].map(v => `<button type="button" data-scale="${v}" aria-pressed="${d === v}">1:${v}</button>`).join('')}</div><button type="button" class="primary" data-export>ייצוא PDF</button><button type="button" data-report>דוח חישובים</button></div></div>`;
 }
 // tab 1: the static scheme and its loads, no bars; checklist and settings below
 function tabScheme(j) {
@@ -2292,6 +2293,208 @@ function tabSet(j) {
 }
 
 // ---------- page
+// ---------- calculation report: every input, formula and check, with the numbers substituted, for the checking engineer
+function calcReport(j) {
+  solveJob(j);
+  const m = j.m, sol = j.sol, sc = m.sec, u = U(), pile = sc.type === 'pile', per = sol.per, g = geom(sc), f = matl(sc);
+  const n = (v, d = 2) => v == null || !isFinite(v) ? '–' : (+v).toFixed(d);
+  const F = v => `${n(v, 1)} kN${u.F === 't' ? ` <span class="k">(${n(v / GW, 1)} t)</span>` : ''}`;
+  const Mx = v => `${n(v, 1)} kN·m${u.F === 't' ? ` <span class="k">(${n(v / GW, 1)} t·m)</span>` : ''}`;
+  const P = v => `${n(v * u.f, 2)} ${u.P}`;
+  const fm = s => `<span class="f" dir="ltr">${s}</span>`;
+  const okb = ok => ok ? '<b class="ok">✓ תקין</b>' : '<b class="bad">✗ לא תקין</b>';
+  const tbl = (head, rows, cls = '') => `<table class="${cls}"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${(r.c || r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const eqs = L => `<table class="eq"><tbody>${L.map(([a, b, c]) => `<tr><td>${a}</td><td>${b ? fm(b) : ''}</td><td>${c}</td></tr>`).join('')}</tbody></table>`;
+  const Kof = Lx => m.s2.K === 'K0' ? Lx.K0 : m.s2.K === 'K05' ? 0.5 : Lx.Ka, Kname = m.s2.K === 'Ka' ? 'Ka' : 'K0';
+  const fr = frame(m), wall = pile ? `כלונסאות Ø${Math.round(sc.D * 100)} ס״מ כל ${sc.s} מ׳` : `קיר סלארי ${Math.round(sc.h * 100)} ס״מ`;
+  const perU = pile ? 'לכלונס' : 'למטר קיר';
+  const bc = m.baseFix && m.basePin ? 'פרקי ורתום (שניהם נבדקו, לפי המחמיר)' : m.basePin ? 'פרקי' : 'רתום';
+  const H = [];   // sections
+  const sec = (t, body) => { H.push({ t, body }); };
+
+  // 1. basis
+  const ofc = [
+    'כוחות WALLAP ניתנים בשירות ומוכפלים ב-' + m.gWallap + ' לתכן בהרס.',
+    `מקדמי הרס במצב הסופי: עפר ×${m.gE}, עומס זמני ×${m.gQ}, מים ×${m.gW}. שירות: 1.0.`,
+    'לחץ העפר במצב הסופי נבנה שכבה אחר שכבה, Σ K0,i·γi·hi, עם משקל מרחבי γ לכל הגובה, בלי קשר למפלס מי התהום. לחץ המים γw·h מתווסף במלואו.',
+    'עומס זמני K0,i·q מלבני בכל שכבה, ולפחות 1.5 t/m² כברירת מחדל.',
+    'העוגנים אינם סמכים במצב הסופי. הם משפיעים רק דרך מעטפת שלבי הביצוע של WALLAP.',
+    `ללא ברזל ב-${Lcm(sc.noSteel)} ס״מ התחתונים; קוץ ${Lcm(sc.starter)} ס״מ מעל ראש הקיר.`,
+    `מוטות ${sc.Lmin}–${sc.Lmax} מ׳; חפיות ≥ 2Lb מחוץ לבתי העוגן (±${Lcm(sc.ancClear)} ס״מ); חפייה ועיגון לפי B30 בהדבקה חלשה (יציקה בתמיסה).`,
+    'כיסוי המעטפת לפי התקן, בלי חלוקה מחדש ובלי שיטוח שיאים; מעטפת מוזזת a_l = d ובדיקת עיגון.',
+    pile ? `ספירלה/חישוקים לפי הסדר 8@15 → 10@15 → 10@10 → 12@15 …; שטח אפקטיבי של חישוק עגול (π/4)·2·Ab.` : `חישוקים: מינימום Ø${sc.stMin}, פסיעה מרבית ${cmS(sc.sMax)} ס״מ, לפחות ${sol.stir.legs} רגליים למטר (2 רגלי חישוק + קלמרות מאותו קוטר).`];
+  sec('בסיס התכן', `<p>תקנים: ת״י 466 חלק 1 (EC2) לתכן בטון מזוין; ת״י 940 חלק 3.1 לסביבת החשיפה. ניתוח סטטי של המצב הסופי כקורה רציפה אלסטית (שיטת הקשיחות, אלמנטים של 5 ס״מ). שלבי הביצוע לפי דוח WALLAP של יועץ הקרקע.</p>
+    <p><b>הנחיות משרד שהופעלו:</b></p><ul>${ofc.map(x => `<li>${x}</li>`).join('')}</ul>`);
+
+  // 2. materials and section
+  const Ecm = 22000 * ((sc.fck + 8) / 10) ** 0.3, fctm = 0.3 * sc.fck ** (2 / 3);
+  sec('חומרים וחתך', eqs([
+    ['בטון', '', `B${sc.fck} · f<sub>ck</sub> = ${sc.fck} MPa`],
+    ['f<sub>cd</sub>', `αcc·fck/γc = ${sc.acc}·${sc.fck}/${sc.gc}`, `${n(f.fcd, 2)} MPa`],
+    ['f<sub>ctm</sub>', `0.3·fck^(2/3) = 0.3·${sc.fck}^(2/3)`, `${n(fctm, 2)} MPa`],
+    ['E<sub>cm</sub>', `22000·((fck+8)/10)^0.3`, `${n(Ecm, 0)} MPa`],
+    ['פלדה', '', `${sc.fyk === 500 ? 'פ500W' : 'פ400'} · f<sub>yk</sub> = ${sc.fyk} MPa · E<sub>s</sub> = 200000 MPa`],
+    ['f<sub>yd</sub>', `fyk/γs = ${sc.fyk}/${sc.gs}`, `${n(f.fyd, 1)} MPa`],
+    ['חתך', '', wall + (pile ? '' : ` · b = 1000 mm`)],
+    ['כיסוי c', '', `${n(sc.cover * 1000, 0)} mm · חישוק Ø${sc.stir} · מוט לחישוב d: Ø${sc.bar}`],
+    pile ? ['d שקול', `D/2 + 2·rs/π, rs = D/2 − c − Øst − Ø/2 = ${n(g.rs, 0)}`, `${n(g.d, 0)} mm`] : ['d', `h − c − Øst − Ø/2 = ${n(g.h, 0)} − ${n(sc.cover * 1000, 0)} − ${sc.stir} − ${sc.bar / 2}`, `${n(g.d, 0)} mm`],
+    ['A<sub>c</sub>', pile ? 'π·D²/4' : 'b·h', `${n(g.Ac / 1e6, 3)} m²`],
+    ['I (WALLAP)', '', `${n(m.I, 5)} m⁴/m`]]));
+
+  // 3. levels and soils
+  const lv = [['ראש קיר', m.top], ['פני קרקע (צד הקרקע)', m.gl], ['חפירה ב-WALLAP', m.wExc], ['חפירה סופית · סמך תחתון', m.base], ['מי תהום', m.wt > m.toe ? m.wt : null], ['תחתית קיר', m.toe]];
+  const lays = m.layers.map((l, i) => { const bot = i < m.layers.length - 1 ? m.layers[i + 1].top : m.toe; return l.top > m.toe || i === 0 ? [esc(l.name), el(Math.min(l.top, m.gl)), el(Math.max(bot, m.toe)), n(l.g * u.f, 2), n(l.K0, 3), n(l.Ka, 3)] : null; }).filter(Boolean);
+  const ck = j.sec ? checks(j) : [];
+  const SV = { ok: 'תקין', y: 'שמרני', o: 'לבדוק', r: 'קריטי', miss: 'חסר' };
+  sec('מפלסים ושכבות קרקע', tbl(['מפלס', 'ערך (מ׳)'], lv.map(([a, b]) => [a, el(b)])) +
+    `<h3>שכבות (לפי דוח WALLAP)</h3>` + tbl(['שכבה', 'עליון', 'תחתון', `γ ${u.F}/m³`, 'K0', 'Ka'], lays) +
+    (ck.length ? `<h3>השוואת WALLAP מול תכנית החתכים (שלב הבדיקה)</h3>` + tbl(['נושא', 'WALLAP', 'תכנית', 'הפרש', 'מצב', 'הערה'], ck.map(r => ({ c: [esc(r.label), esc(r.w), esc(r.d), esc(r.diff), SV[r.st] || '', esc(r.note || '')], cls: r.st === 'r' || r.st === 'miss' ? 'bad' : r.st === 'o' ? 'warn' : '' }))) : ''));
+
+  // 4. loads in the final state
+  const cuts = [...new Set([m.gl, m.base, m.wt, ...m.layers.map(l => l.top)].filter(v => v <= m.gl + 1e-9 && v >= m.base - 1e-9).map(v => +v.toFixed(3)))].sort((a, b) => b - a);
+  let cum = 0; const lr = [];
+  const q = m.qOn === false ? 0 : m.q;
+  const at = (y, Lx, e) => { const K = Kof(Lx), s = K * q, w = y < m.wt ? m.gw * (m.wt - y) : 0; return { s, w, ser: e + s + w, uls: m.gE * e + m.gQ * s + m.gW * w }; };
+  { const L0 = layerAt(m, m.gl - 1e-6), r0 = at(m.gl, L0, 0); lr.push([el(m.gl), '–', '–', fm('0'), P(0), P(r0.s), P(r0.w), P(r0.ser), `<b>${P(r0.uls)}</b>`]); }
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const a = cuts[i], b = cuts[i + 1], Lx = layerAt(m, (a + b) / 2), K = Kof(Lx), dE = K * Lx.g * (a - b); cum += dE; const r = at(b, Lx, cum);
+    lr.push([el(b), esc(Lx.name), n(K, 3), fm(`${n((cum - dE) * u.f, 2)} + ${n(K, 3)}·${n(Lx.g * u.f, 2)}·${n(a - b, 2)}`), P(cum), P(r.s), P(r.w), P(r.ser), `<b>${P(r.uls)}</b>`]);
+  }
+  sec('עומסים במצב הסופי', `<p>לחץ אופקי על הקיר בצד הקרקע, ${u.P} למטר:</p>
+    ${eqs([['עפר', `σe(z) = Σ ${Kname},i·γi·hi`, 'רציף במעבר בין שכבות'], ['עומס זמני', `σq(z) = ${Kname},i·q , q = ${n(q * u.f, 2)} ${u.P}`, m.qOn === false ? 'כבוי' : m.qFromOffice ? 'לא קיים ב-WALLAP; ברירת מחדל משרדית 1.5' : `WALLAP ${n(m.qWallap * u.f, 2)} ${u.P}; לפחות 1.5`],
+      ['מים', `σw(z) = γw·(z_w − z) , γw = ${n(m.gw * u.f, 2)}, z_w = ${el(m.wt)}`, 'במלואו, בלי מקדם הפחתה'],
+      ['הרס', `σd = ${m.gE}·σe + ${m.gQ}·σq + ${m.gW}·σw`, ''], ['שירות', `σser = σe + σq + σw`, sol.expo === 'sus' ? 'לסדיקה F_sus: σe + σw בלבד' : '']])}
+    ${tbl(['מפלס', 'שכבה', 'K', 'σe = קודם + K·γ·h', 'σe', 'σq', 'σw', 'שירות', 'הרס'], lr)}
+    <p class="k">ערכי σq ו-σw בכל שורה הם בתוך השכבה שמעל המפלס הרשום.</p>`);
+
+  // 5. static scheme and cases
+  const sups = m.s2.slabs.map(s => [el(s.y), s.on ? 'סמך פרקי (תקרה)' : 'לא סמך']);
+  const FM = { slabs: 'קורה רציפה על התקרות', cantilever: 'קונזולה רתומה בבסיס (אין תקרות)', mechanism: 'מכניזם: אין סמכים מעל בסיס פרקי, אין פתרון' };
+  const reactR = sol.cases.flatMap(c => c.react.map(r => [esc(c.label), esc(r.label), el(r.y), F(-r.F * per), r.type === 'fixed' ? Mx(r.Mr * per) : '–']));
+  const anc = m.anchors.map(a => { const T = a.T ?? Math.round(a.H / Math.cos(a.incl * Math.PI / 180) / GW) * GW, lim = (sc.fluid === 'polymer' ? 45 : sc.ancMax || 60) * GW; return { c: [String(a.no ?? ''), el(a.y), a.incl + '°', fm(`H/cos α = ${n(a.H / GW, 1)}/cos ${a.incl}°`), `${n(T / GW, 0)} t/m`, esc(ancText(m, { ...a, T })), T <= lim + 1e-6 ? okb(true) : `<b class="bad">✗ מעל ${n(lim / GW, 0)} t</b>`], cls: T > lim + 1e-6 ? 'bad' : '' }; });
+  sec('סכמה סטטית ומקרי עומס', `${eqs([['מודל', '', FM[sol.finalMode] || ''], ['בסיס', '', `${bc} במפלס ${el(m.base)}`], ['מקרים', '', sol.cases.map(c => esc(c.label)).join(' · ') || 'אין מקרה סופי'], ['WALLAP', `M, V × ${m.gWallap}`, 'מעטפת שלבי הביצוע מהדוח (שירות), מוגדלת להרס']])}
+    ${sups.length ? tbl(['מפלס', 'תקרה'], sups) : '<p>אין תקרות מוגדרות.</p>'}
+    ${sol.finalMode === 'mechanism' ? '<p class="bad"><b>⚠ מכניזם:</b> במצב הסופי אין סמכים מעל בסיס פרקי, ולכן אין פתרון למצב הסופי. התכן בדוח זה לפי WALLAP בלבד ואינו תקף עד שיוגדרו סמכים או ריתום.</p>' : ''}
+    ${reactR.length ? `<h3>תגובות סמכים (הרס, ${perU})</h3>` + tbl(['מצב', 'סמך', 'מפלס', 'R', 'M'], reactR) : ''}
+    ${anc.length ? `<h3>עוגנים (שלבי ביצוע בלבד)</h3><p>הכוח בציר העוגן מחושב מהכוח האופקי ב-WALLAP ובזווית המחמירה מבין WALLAP והתכנית, ומעוגל לטון שלם. מגבלה: ${sc.fluid === 'polymer' ? '45 t (פולימר)' : `${sc.ancMax || 60} t (בנטונייט)`}.</p>` + tbl(['#', 'מפלס', 'α', 'חישוב T', 'T מעוגל', 'סימון', 'מגבלה'], anc) : ''}
+    <div class="figs">${scheme(m, fr, sol, 300)}</div>`);
+
+  // 6. design envelopes
+  const gv = sol.gov;
+  sec('מעטפות תכן בהרס', `${eqs([['M<sub>Ed</sub>(z)', `max/min( M_final,ULS , ${m.gWallap}·M_WALLAP )`, 'בכל מפלס, המחמיר'], ['V<sub>Ed</sub>(z)', `max( |V_final,ULS| , ${m.gWallap}·|V_WALLAP| )`, '']])}
+    ${tbl(['ערך', 'מפלס', 'ערך תכן', 'מקור'], [['M+ מרבי (מותח ב.ח)', el(gv.Mpos.y), Mx(gv.Mpos.Mpos * per), caseName(sol, gv.Mpos.govP)], ['M− מרבי (מותח ב.פ)', el(gv.Mneg.y), Mx(gv.Mneg.Mneg * per), caseName(sol, gv.Mneg.govN)], ['V מרבי', el(gv.V.y), F(gv.V.Vabs * per), '']])}
+    <p class="k">${pile ? `ערכי הכלונס = ערך למטר × ${sc.s} מ׳.` : 'ערכים למטר קיר.'}</p>
+    <div class="figs">${diag(m, fr, sol, 'M', 240)}${diag(m, fr, sol, 'V', 240)}</div>`);
+
+  // 7. flexure
+  const face = fk => {
+    const out = fk === 'out', r = argmaxR(sol.rows, x => out ? x.reqOut : x.reqIn);
+    const M = (out ? r.Mpos : -r.Mneg) * per, uls = out ? r.ulsOut : r.ulsIn, cr = out ? r.crOut : r.crIn, req = out ? r.reqOut : r.reqIn, prov = out ? r.provOut : r.provIn;
+    const rho = pile ? sc.rhoPile : sc.rhoPanel, minF = rho * g.Ac / 2, need = Math.max(req, minF), L = [];
+    L.push(['מפלס קובע', '', el(r.y)], ['M<sub>Ed</sub>', '', `${Mx(M)} · ${caseName(sol, out ? r.govP : r.govN)}`]);
+    if (!pile) {
+      const mu = M * 1e6 / (1000 * g.d * g.d * f.fcd), w = 1 - Math.sqrt(Math.max(0, 1 - 2 * mu));
+      L.push(['μ', `M/(b·d²·fcd) = ${n(M, 1)}·10⁶/(1000·${n(g.d, 0)}²·${n(f.fcd, 2)})`, `${n(mu, 4)} ${mu <= 0.372 ? '≤ 0.372 ✓' : '> 0.372 ✗'}`],
+        ['ω', `1 − √(1 − 2μ)`, n(w, 4)], ['A<sub>s,ULS</sub>', `ω·b·d·fcd/fyd = ${n(w, 4)}·1000·${n(g.d, 0)}·${n(f.fcd, 2)}/${n(f.fyd, 1)}`, `${n((uls - r.AsN / 2) / 100, 2)} cm²/m`]);
+    } else L.push(['A<sub>s,ULS</sub>', 'תאימות עיבורים בחתך עגול, εcu = 3.5‰, מוטות מרוכזים בצד המתוח (±50°)', `${n((uls - r.AsN / 2) / 100, 2)} cm²`]);
+    L.push(['תוספת לכוח אנכי', `N·s/σN/2 = ${n(r.N, 1)}·${per}/${n(sc.sigN, 0)}/2`, `${n(r.AsN / 2 / 100, 2)} cm²`],
+      ['A<sub>s,min</sub>', `${n(rho * 100, 2)}%·Ac/2`, `${n(minF / 100, 2)} cm²`],
+      ['A<sub>s</sub> לסדיקה', `w_k(As) ≤ ${sc.wkLim} mm , M_ser = ${n((out ? r.MsPos : -r.MsNeg) * per, 1)} kN·m`, `${n(cr / 100, 2)} cm²`],
+      ['<b>A<sub>s</sub> נדרש</b>', 'max(ULS + N, min, סדיקה)', `<b>${n(need / 100, 2)} cm²</b>`],
+      ['<b>מסופק</b>', esc(barsAt(sol, m, fk, r.y)), `<b>${n(prov / 100, 2)} cm²</b> ${okb(prov >= need * 0.999)}`]);
+    if (!pile && prov > 0) { const x = prov * f.fyd / (0.8 * 1000 * f.fcd), Mrd = prov * f.fyd * (g.d - 0.4 * x) / 1e6; L.push(['M<sub>Rd</sub> במסופק (ללא סדיקה)', `As·fyd·(d − 0.4x), x = As·fyd/(0.8·b·fcd) = ${n(x, 0)}`, `${Mx(Mrd)} ${okb(Mrd >= M * 0.999)}`]); }
+    if (pile && prov > 0) { const Mrd = mrdCircle(prov, g, f, true); L.push(['M<sub>Rd</sub> במסופק', 'חתך עגול, תאימות עיבורים', `${Mx(Mrd)} ${okb(Mrd >= M * 0.999)}`]); }
+    return `<h3>${out ? 'ב.ח · הפן לכיוון האדמה (M+)' : 'ב.פ · הפן לכיוון המגרש (M−)'}</h3>${eqs(L)}`;
+  };
+  sec('כפיפה', face('out') + face('in'));
+
+  // 8. shear
+  const rv = gv.V, k = Math.min(2, 1 + Math.sqrt(200 / g.d)), Asl = Math.min(rv.provOut, rv.provIn) * (pile ? 2 : 1), Ast = pile ? Asl / 2 : Asl, rhol = Math.min(0.02, Ast / (g.bw * g.d));
+  const v1 = 0.18 / sc.gc * k * Math.cbrt(100 * rhol * sc.fck), vmin = 0.035 * k ** 1.5 * Math.sqrt(sc.fck);
+  const legEff = pile ? Math.PI / 2 : sol.stir.legs, AswS = rv.spSt ? legEff * Math.PI * sol.stir.d ** 2 / 4 / rv.spSt : 0, minS = pile ? 0 : sc.rhoW * 1e6, needS = Math.max(rv.aswReq, minS);
+  sec('גזירה', eqs([['מפלס קובע', '', el(rv.y)], ['V<sub>Ed</sub>', '', F(rv.VEd)],
+    ['k', `1 + √(200/d) = 1 + √(200/${n(g.d, 0)}) ≤ 2`, n(k, 3)], ['ρ<sub>l</sub>', `Asl/(bw·d) = ${n(Ast, 0)}/(${n(g.bw, 0)}·${n(g.d, 0)}) ≤ 0.02`, n(rhol, 4)],
+    ['v<sub>Rd,c</sub>', `0.18/γc·k·(100·ρl·fck)^(1/3) = 0.18/${sc.gc}·${n(k, 3)}·(100·${n(rhol, 4)}·${sc.fck})^(1/3)`, `${n(v1, 3)} MPa`], ['v<sub>min</sub>', `0.035·k^1.5·fck^0.5`, `${n(vmin, 3)} MPa`],
+    ['V<sub>Rd,c</sub>', `max(vRd,c, vmin)·bw·d`, `${F(rv.VRdc)} ${rv.VEd <= rv.VRdc ? '≥ V<sub>Ed</sub>: זיון מינימלי' : '< V<sub>Ed</sub>: נדרש זיון גזירה'}`],
+    ['A<sub>sw</sub>/s נדרש', rv.aswReq ? `VEd/(0.9·d·fywd·cotθ) = ${n(rv.VEd * 1000, 0)}/(0.9·${n(g.d, 0)}·${n(f.fyd, 1)}·1), θ = 45°` : '—', `${n(rv.aswReq / 100, 2)} cm²/m`],
+    ...(pile ? [] : [['A<sub>sw</sub>/s מינימום', `ρw·bw = ${sc.rhoW}·1000·1000`, `${n(minS / 100, 2)} cm²/m`]]),
+    ['<b>מסופק</b>', pile ? `${sol.stir.tieType} Ø${sol.stir.d}@${rv.spSt ? cmS(rv.spSt) : '–'}: 2·(π/4)·Ab/s` : `${sol.stir.legs}·Ab/s , Ø${sol.stir.d}@${rv.spSt ? cmS(rv.spSt) : '–'}`, `<b>${n(AswS / 100, 2)} cm²/m</b> ${okb(AswS >= needS * 0.999)}`]]) +
+    `<h3>אזורי ${pile ? sol.stir.tieType : 'חישוקים'}</h3>` + tbl([pile ? 'ספירלה/חישוק' : 'חישוק', 'ממפלס', 'עד', 'אורך ס״מ'], sol.stir.zones.map(z => [`Ø${z.d}@${cmS(z.sp)}`, el(z.top), el(z.bot), Lcm(z.top - z.bot)])) +
+    `<p class="k">צפיפות בראש הקיר: @${cmS(sc.stTopSp)} ב-${n(sc.stTop, 1)} מ׳ העליונים. פסיעה מרבית ${cmS(sc.sMax)} ס״מ.</p>`);
+
+  // 9. cracking
+  const rw = gv.wk, fk = rw.ckOut.wk >= rw.ckIn.wk ? 'out' : 'in', c = fk === 'out' ? rw.ckOut : rw.ckIn;
+  const CL = [['סביבת חשיפה', '', sol.expo === 'ser' ? 'מי תהום / אטימות / אגרסיבית (5, 10, 11…) → F<sub>ser</sub> מלא' : 'קלה / לא אגרסיבית (3, 9) → F<sub>sus</sub>'],
+    ['צירוף', '', sol.expo === 'ser' ? 'מצב סופי: עפר, זמני ומים ×1.0; ו-WALLAP כפי שבדוח' : 'מצב סופי: עפר ומים ×1.0 בלבד; ללא עומס זמני וללא שלבי WALLAP'],
+    ['מפלס קובע · פן', '', `${el(rw.y)} · ${fk === 'out' ? 'ב.ח' : 'ב.פ'}`], ['M<sub>ser</sub>', '', Mx(c.M)],
+    ['M<sub>cr</sub>', `fctm·b·h²/6 = ${n(c.fctm, 2)}·${n(c.b, 0)}·${n(c.h, 0)}²/6`, `${Mx(c.Mcr)} ${Math.abs(c.M) <= c.Mcr ? '→ לא נסדק' : '→ נסדק'}`], ['A<sub>s</sub> מסופק', esc(barsAt(sol, m, fk, rw.y)), `${n(c.As / 100, 2)} cm²`]];
+  if (c.cracked && isFinite(c.wk)) {
+    const rho = c.As / (c.b * c.d);
+    CL.push(['α<sub>e</sub>', `Es/Ecm = 200000/${n(Ecm, 0)}`, n(c.ae, 2)], ['ρ', `As/(b·d) = ${n(c.As, 0)}/(${n(c.b, 0)}·${n(c.d, 0)})`, n(rho, 5)],
+      ['x', `d·(−αeρ + √((αeρ)² + 2αeρ))`, `${n(c.x, 1)} mm`], ['z', 'd − x/3', `${n(c.z, 1)} mm`],
+      ['σ<sub>s</sub>', `Mser/(As·z) = ${n(c.M, 1)}·10⁶/(${n(c.As, 0)}·${n(c.z, 1)})`, `${n(c.sig, 1)} MPa`],
+      ['h<sub>c,eff</sub>', `min(2.5(h−d), (h−x)/3, h/2)`, `${n(c.hce, 1)} mm`], ['ρ<sub>p,eff</sub>', `As/(b·hc,eff)`, n(c.rpe, 5)],
+      ['ε<sub>sm</sub> − ε<sub>cm</sub>', `max( (σs − kt·fctm/ρp,eff·(1 + αe·ρp,eff))/Es , 0.6·σs/Es ), kt = 0.4`, `${n(c.de * 1000, 4)} ‰`],
+      ['s<sub>r,max</sub>', `3.4·c + 0.425·k1·k2·Ø/ρp,eff = 3.4·${n(c.c, 0)} + 0.425·0.8·0.5·${c.Ø}/${n(c.rpe, 5)}`, `${n(c.sr, 1)} mm`]);
+  }
+  CL.push(['<b>w<sub>k</sub></b>', 's_r,max·(εsm − εcm)', `<b>${n(isFinite(c.wk) ? c.wk : NaN, 3)} mm</b> ≤ ${sc.wkLim} ${okb(c.wk <= sc.wkLim + 1e-6)}`]);
+  sec('סדיקה (מצב שירות)', eqs(CL) + `<p class="k">${pile ? 'בכלונס: חתך מלבני שקול b = 0.8D, d = D/2 + 0.8·rs.' : ''} c = כיסוי + חישוק. Ø בנוסחה: Ø${sc.bar} (מוט החישוב). k1 = 0.8, k2 = 0.5.</p>`);
+
+  // 10. anchorage and laps
+  const Ds = [...new Set(['out', 'in'].flatMap(fk => [sol.L.faces[fk].d, ...sol.L.faces[fk].adds.map(a => a.d)]))].sort((a, b) => a - b);
+  const fctk = 0.7 * 0.3 * 30 ** (2 / 3), fctd = (sc.act ?? 1) * fctk / sc.gc, eta1 = sc.bondPoor === false ? 1 : 0.7;
+  sec('עיגון וחפיות', eqs([['f<sub>ctk,0.05</sub>', '0.7·0.3·30^(2/3) (B30 תמיד)', `${n(fctk, 2)} MPa`], ['f<sub>ctd</sub>', `αct·fctk/γc = ${sc.act ?? 1}·${n(fctk, 2)}/${sc.gc}`, `${n(fctd, 3)} MPa`],
+    ['η<sub>1</sub>', '', `${eta1} (${eta1 < 1 ? 'הדבקה חלשה, יציקה בתמיסה' : 'הדבקה טובה'})`], ['f<sub>bd</sub>', `2.25·η1·η2·fctd`, 'לפי קוטר בטבלה'],
+    ['l<sub>b,rqd</sub>', 'Ø/4·fyd/fbd ≥ max(10Ø, 100)', ''], ['L<sub>b</sub>', `max(${sc.lbF}Ø, lb,rqd)`, 'מעוגל ל-10 ס״מ'], ['חפייה l<sub>0</sub>', `max(2·${sc.lbF}Ø, 1.5·lb,rqd) ≥ 2Lb`, 'מחוץ לבתי העוגן']]) +
+    tbl(['Ø', 'fbd MPa', 'lb,rqd mm', `${sc.lbF}Ø mm`, 'Lb ס״מ', 'חפייה ס״מ'], Ds.map(d => { const fbd = 2.25 * eta1 * (d <= 32 ? 1 : (132 - d) / 100) * fctd, lb = lbCode({ ...sc, fck: 30 }, d); return [`Ø${d}`, n(fbd, 3), n(lb, 0), n(sc.lbF * d, 0), Lcm(sol.L.lbOf(d)), Lcm(sol.L.lapOf(d))]; })) +
+    `<p class="k">מעטפת מוזזת: a<sub>l</sub> = d = ${n((sol.L.al ?? g.d / 1000) * 100, 1)} ס״מ. כל מוט מעוגן Lb מעבר לנקודה שבה אינו נדרש עוד.</p>`);
+
+  // 11. coverage along the wall
+  const tr = tableRows(sol).filter(r => r.y >= sol.L.yb0 - 1e-9).map(r => { const nO = Math.max(r.reqOut, 0), nI = Math.max(r.reqIn, 0), bad = r.reqOut > r.provOut * 1.001 || r.reqIn > r.provIn * 1.001 || (sc.crackOn && Math.max(r.ckOut.wk, r.ckIn.wk) > sc.wkLim + 1e-6);
+    return { c: [el(r.y), n(r.Mpos * per, 1), n(r.Mneg * per, 1), n(r.VEd, 1), n(nO / 100, 1), n(r.provOut / 100, 1), n(nI / 100, 1), n(r.provIn / 100, 1), n(Math.max(r.ckOut.wk, r.ckIn.wk), 3), n(r.VRdc, 1), r.spSt ? `Ø${sol.stir.d}@${cmS(r.spSt)}` : '–', bad ? '✗' : '✓'], cls: bad ? 'bad' : '' }; });
+  sec('בדיקת כיסוי לאורך הקיר', `<p>כל 0.5 מ׳ ובמפלסים הקובעים. כוחות ב-kN ו-kN·m ${perU}; ברזל ב-cm² ${pile ? 'לצד כלונס' : 'למטר'}.</p>` +
+    tbl(['מפלס', 'M+', 'M−', 'V<sub>Ed</sub>', 'נדרש ב.ח', 'מסופק ב.ח', 'נדרש ב.פ', 'מסופק ב.פ', 'w<sub>k</sub>', 'V<sub>Rd,c</sub>', 'חישוק', ''], tr, 'small'));
+
+  // 12. bars
+  const bl = barList(j).map(b => [`${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}${b.main ? ' ראשי' : ''}`, pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`, Lcm(b.L), el(b.bot), el(b.top), esc(b.ref)]);
+  sec('פריסת ברזל', tbl(['סימון', 'מוט', 'L ס״מ', 'ממפלס', 'עד', 'הערה'], bl) + (sol.L.edited && sol.L.edited.length ? '<p class="bad"><b>הפריסה כוללת שינויים ידניים של המהנדס.</b></p>' : '') + `<div class="figs">${section(m, fr, sol, Math.max(420, secW(sol) + 60))}</div>`);
+
+  // 13. notes
+  sec('הערות ובדיקות לתשומת לב', (sol.warn.length ? `<ul>${sol.warn.map(w => `<li class="${sol.crit.includes(w) ? 'bad' : ''}">${esc(w)}</li>`).join('')}</ul>` : '<p>אין הערות.</p>') +
+    `<h3>רשימת בדיקה</h3><ul>${CHECKS.map(([, t]) => `<li>☐ ${esc(t(m))}</li>`).join('')}</ul>`);
+
+  const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  const ver = (typeof window !== 'undefined' && window.BUILD && window.BUILD !== '__BUILD__') ? window.BUILD : '';
+  const status = sol.crit.length ? `<div class="st bad">⚠ התכן אינו תקין: ${esc(sol.crit[0])}${sol.crit.length > 1 ? ` (ועוד ${sol.crit.length - 1})` : ''}</div>` : '<div class="st ok">✓ כל הבדיקות עומדות בדרישה</div>';
+  const w = window.open('', '_blank'); if (!w) { showMsg('הדפדפן חסם את חלון הדוח. אפשר חלונות קופצים לאתר ונסה שוב.', 'crit'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="he" dir="rtl" data-theme="light"><head><meta charset="utf-8"><title>דוח חישובים · ${esc(j.title)}</title><style>${css}
+    html,body{background:#fff;margin:0;padding:0;color:#111}
+    .rep{max-width:190mm;margin:0 auto;padding:8mm 0;font:10.5pt/1.5 var(--fb)}
+    .rep h1{font-size:19pt;margin:0}.rep h2{font-size:13pt;margin:14px 0 6px;padding-bottom:3px;border-bottom:1.6px solid #222;break-after:avoid}.rep h3{font-size:11pt;margin:10px 0 4px;break-after:avoid}
+    .rep table{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:9.5pt;break-inside:auto}.rep th{background:#eef0f3;font-weight:600}.rep th,.rep td{border:.6px solid #c4c8ce;padding:2.5px 5px;text-align:start;vertical-align:top}
+    .rep table.small{font-size:8.3pt}.rep table.small td,.rep table.small th{padding:1.5px 3px;text-align:center}
+    .rep tr{break-inside:avoid}.rep thead{display:table-header-group}
+    .rep table.eq td:first-child{width:26%;font-weight:600}.rep table.eq td:last-child{width:30%}
+    .f{font-family:var(--fm);font-size:9pt;unicode-bidi:isolate;white-space:normal}
+    .k{color:#666}.ok{color:#1d6b3a}.bad,.rep tr.bad td{color:#b3261e}.rep tr.warn td{color:#9a5b00}
+    .st{padding:6px 10px;border:1.5px solid;margin:8px 0;font-weight:700}.st.ok{border-color:#1d6b3a}.st.bad{border-color:#b3261e}
+    .hd{display:grid;grid-template-columns:1fr auto;gap:8px;border:1.6px solid #222;padding:8px 10px}.hd .k{font-size:9pt}
+    .toc{columns:2;font-size:9.5pt;margin:6px 0}.figs{display:flex;gap:10px;justify-content:center;direction:ltr;break-inside:avoid;margin:6px 0}.figs figure{margin:0}
+    .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:14mm}.sig div{border-top:1px solid #222;padding-top:3px}
+    .bar{position:sticky;top:0;background:#f6f7f9;border-bottom:1px solid #ccd;padding:8px;text-align:center;z-index:5}
+    @page{size:A4;margin:12mm 10mm}@media print{.noprint{display:none}.rep{padding:0;max-width:none}.pb{break-before:page}}</style></head><body>
+    <div class="bar noprint"><button class="primary" onclick="print()">הדפסה / שמירה כ-PDF</button></div>
+    <div class="rep">
+      <div class="hd"><div><div class="k">דוח חישובים · קיר דיפון</div><h1>${esc(j.title)}</h1><div>${wall} · B${sc.fck} · ${sc.fyk === 500 ? 'פ500W' : 'פ400'}</div><div class="k">WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
+        <div style="text-align:start"><div class="k">תאריך</div><div>${new Date().toLocaleDateString('he-IL')}</div>${ver ? `<div class="k" style="margin-top:4px">גרסת כלי</div><div>${esc(ver)}</div>` : ''}<div class="k" style="margin-top:4px">יחידות</div><div>${u.F === 't' ? 't, m (בטון: kN, mm, MPa)' : 'kN, m, mm, MPa'}</div></div></div>
+      ${status}
+      <ol class="toc">${H.map(s => `<li>${s.t}</li>`).join('')}</ol>
+      ${H.map((s, i) => `<section class="${i === 4 || i === 11 ? 'pb' : ''}"><h2>${i + 1}. ${s.t}</h2>${s.body}</section>`).join('')}
+      <div class="sig"><div>תכנן: ____________ · חתימה ותאריך</div><div>בדק: ____________ · חתימה ותאריך</div></div>
+    </div></body></html>`);
+  w.document.close();
+}
+
 function render() {
   saveUI();
   $('#units').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)));
@@ -2324,7 +2527,7 @@ const curJob = () => S.jobs[S.cur];
 function keepOver(j, k, v) { j.over = j.over || { top: {}, sec: {} }; if (k.startsWith('sec.')) j.over.sec[k.slice(4)] = v; else if (k.includes('.')) { const [a, b] = k.split('.'); j.over.top[a] = { ...(j.over.top[a] || {}), [b]: v }; } else j.over.top[k] = v; }
 const app = $('#app');
 app.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-restart],[data-sw],[data-bereset],[data-goedit],[data-bar]'); if (!t) return;
+  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-report],[data-restart],[data-sw],[data-bereset],[data-goedit],[data-bar]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
   if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
@@ -2343,6 +2546,7 @@ app.addEventListener('click', ev => {
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
   if (t.dataset.copy) { const j = curJob(), txt = t.dataset.copy === 'revit' ? revitJSON(j) : j.tsv, lab = t.textContent; navigator.clipboard.writeText(txt).then(() => t.textContent = 'הועתק ✓', () => t.textContent = 'ההעתקה נחסמה').finally(() => setTimeout(() => t.textContent = lab, 1600)); return; }
   if (t.dataset.slab) { toggleSlab(t.dataset.slab); return; }
+  if (t.hasAttribute('data-report')) { calcReport(curJob()); return; }
   if (t.dataset.base) { toggleBase(t.dataset.base); return; }
 });
 app.addEventListener('toggle', ev => { const d = ev.target; if (d.id === 'pdfbox' && d.open) { const r = S.reports.find(x => x.id === d.dataset.rep); showPdf(r, d.querySelector('#pdfpages')); } }, true);
