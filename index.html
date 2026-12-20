@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 12:33 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 12:40 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-20 12:33 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-20 12:40 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-20 12:33';
+window.BUILD = '2026-12-20 12:40';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -879,17 +879,16 @@ function solve(m) {
   const expo = sc.exposure && sc.exposure !== 'auto' ? sc.exposure : (m.wt > m.base + 0.05 ? 'ser' : 'sus');
   const cases = [], mSer = { ...m, gE: 1, gQ: expo === 'sus' ? 0 : 1, gW: 1 };
   const hasSlab = m.s2.slabs.some(sl => sl.on && sl.y > m.base + 1e-6);
-  // no slab in the final state: the anchors stay as the wall's supports (permanent anchors), with the final-state loads
-  // (K0, temporary load, water). With no anchors either, the wall stands as a cantilever fixed at the bottom support.
-  const ancSup = m.anchors.filter(a => a.y > m.base + 0.05 && a.y < m.top).map(a => ({ y: a.y, on: true, anchor: true }));
-  const finalMode = hasSlab ? 'slabs' : ancSup.length ? 'anchors' : 'cantilever';
-  const mF = hasSlab ? m : { ...m, s2: { ...m.s2, slabs: ancSup } }, mFs = { ...mSer, s2: mF.s2 };
-  const condsF = finalMode === 'cantilever' ? ['fixed'] : conds;
+  // final state: anchors are never supports (they act only in the WALLAP stages, through the envelope).
+  // No slab above the base: fixed base -> cantilever; pinned base -> mechanism, no solution.
+  const finalMode = hasSlab ? 'slabs' : conds.includes('fixed') ? 'cantilever' : 'mechanism', ancSup = [];
+  const condsF = finalMode === 'slabs' ? conds : finalMode === 'cantilever' ? ['fixed'] : [];
   for (const k of ['s2']) if (m[k].on) for (const c of condsF) {   // construction stages come from WALLAP only
-    const r = solveBeam(mF, k, c), sv = solveBeam(mFs, k, c);
-    const what = finalMode === 'anchors' ? 'מצב סופי · עוגנים כסמכים' : finalMode === 'cantilever' ? 'מצב סופי · זיז' : 'מצב סופי';
+    const r = solveBeam(m, k, c), sv = solveBeam(mSer, k, c);
+    const what = finalMode === 'cantilever' ? 'מצב סופי · קונזולה' : 'מצב סופי';
     cases.push({ id: k + c[0], sc: k, cond: c, label: what + (condsF.length > 1 ? (c === 'fixed' ? ' · ריתום' : ' · פרקי') : ''), ...r, svPts: sv.pts });
   }
+
   const dy = 0.05, ys = []; for (let y = m.top; y >= m.toe - 1e-9; y -= dy) ys.push(+y.toFixed(3)); if (ys[ys.length - 1] > m.toe + 1e-6) ys.push(m.toe);
   const envW = m.env.slice().sort((a, b) => b.y - a.y);
   const wIn = (y, k) => { if (!envW.length || y > envW[0].y + 1e-9 || y < envW[envW.length - 1].y - 1e-9) return null; for (let i = 0; i < envW.length - 1; i++) { const a = envW[i], b = envW[i + 1]; if (y <= a.y && y >= b.y) return a.y === b.y ? a[k] : a[k] + (b[k] - a[k]) * (a.y - y) / (a.y - b.y); } return envW[envW.length - 1][k]; };
@@ -937,14 +936,14 @@ function solve(m) {
   if (k0x.length) warn.push(`K0 בדוח שונה מ-0.5: ${k0x.map(l => `${l.name} K0 = ${l.K0}`).join(', ')}. המצב הסופי חושב לפי הדוח; לבדיקת המהנדס.`);
   if (m.wExc != null && m.base < m.wExc - 0.05) warn.push(`מפלס החפירה הסופי ${m.base.toFixed(2)} נמוך ממפלס החפירה ב-WALLAP (${m.wExc.toFixed(2)}). מתחת ל-${m.wExc.toFixed(2)} אין מעטפת WALLAP, והתכן שם לפי הסכמה הסטטית הסופית בלבד.`);
   if (stir.short) warn.push(pile ? `ספירלה Ø${stir.short.d}@10 לא מספיקה לגזירה. יש להגדיל את החתך או את קוטר הספירלה.` : `חישוקים Ø${stir.short.d}@10 עם ${stir.short.legs} רגליים לא מספיקים לגזירה. יש להוסיף קלמרות או לעבור לקוטר ${stir.short.next || 'גדול יותר'}.`);
-  if (m.s2.on && finalMode === 'anchors') warn.push(`אין תקרות כסמכים: במצב הסופי העוגנים (${ancSup.map(a => a.y.toFixed(2)).join(', ')}) נשארים הסמכים של הקיר, עם עומסי המצב הסופי (K0, עומס זמני, מים).`);
-  if (m.s2.on && finalMode === 'cantilever') warn.push('אין תקרות ואין עוגנים: במצב הסופי הקיר נבדק כזיז רתום בסמך התחתון.');
+  if (m.s2.on && finalMode === 'mechanism') warn.push('מכניזם: במצב הסופי אין סמכים מעל הבסיס הפרקי (העוגנים אינם סמכים במצב הסופי), ולכן אין פתרון. הגדר תקרות כסמכים או שנה את תנאי השפה בבסיס לריתום (קונזולה).');
+  if (m.s2.on && finalMode === 'cantilever') warn.push('אין תקרות כסמכים: במצב הסופי הקיר נבדק כקונזולה רתומה בבסיס. העוגנים אינם סמכים במצב הסופי.');
   if (rows.some(r => !r.okM)) warn.push('בחלק מהמפלסים החתך אינו מספיק לכפיפה גם בזיון מרבי. יש להגדיל את החתך.');
   for (const cs of cases) if (cs.note) warn.push(cs.label + ': ' + cs.note);
   gov.wk = argmax(rows, r => Math.max(r.ckOut.wk, r.ckIn.wk));
   if (sc.crackOn && Math.max(gov.wk.ckOut.wk, gov.wk.ckIn.wk) > sc.wkLim + 1e-6) warn.push('רוחב הסדק עולה על המותר באחד המפלסים.');
   // design not valid: the messages an engineer must act on (not layout hints)
-  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב/.test(w));
+  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב|^מכניזם/.test(w));
   return { m, cases, rows, L, stir, gov, per, g, warn, crit, expo, finalMode, ancSup };
 }
 function argmax(a, f) { let b = a[0]; for (const x of a) if (f(x) > f(b)) b = x; return b; }
@@ -1796,8 +1795,7 @@ function scheme(m, fr, sol, W = 270) {
     s += `<path d="M${x - 2} ${yy}l-11 -7v14z" fill="none" stroke="${sl.on ? 'var(--s2)' : 'var(--line)'}" stroke-width="2" ${sl.on ? '' : 'stroke-dasharray="2 2"'}/>` + lbl(x - 32, yy + 3, el(sl.y), sl.on ? 'var(--s2)' : 'var(--muted)', 'end') + ckBox(x - 28, yy, sl.on, `data-slab="${sl.y.toFixed(2)}"`, 'תקרה ' + el(sl.y) + ' כסמך'); });
   if (m.s1.on) for (const a of m.anchors) if (a.y > m.base) s += `<circle cx="${x}" cy="${Y(a.y)}" r="3" fill="var(--s1)"/>`;
   // no slabs: the anchors are the final-state supports, drawn as such
-  if (sol && sol.finalMode === 'anchors') for (const a of sol.ancSup) { const yy = Y(a.y); s += `<path d="M${x - 2} ${yy}l-11 -7v14z" fill="var(--anchor)" fill-opacity=".25" stroke="var(--anchor)" stroke-width="2"/>` + lbl(x - 16, yy + 3, `עוגן \u2066${el(a.y)}\u2069`, 'var(--anchor)', 'end'); }
-  if (sol && sol.finalMode !== 'slabs') s += lbl(x + 4, Y(m.top) - 28, sol.finalMode === 'anchors' ? 'אין תקרות: העוגנים הם הסמכים במצב הסופי' : 'אין תקרות ואין עוגנים: זיז רתום', 'var(--anchor)', 'start', 'font-weight="700"');
+  if (sol && sol.finalMode !== 'slabs') s += lbl(x + 4, Y(m.top) - 28, sol.finalMode === 'mechanism' ? '⚠ מכניזם: אין סמכים מעל בסיס פרקי · אין פתרון' : 'קונזולה רתומה בבסיס (אין תקרות)', sol.finalMode === 'mechanism' ? 'var(--crit)' : 'var(--anchor)', 'start', 'font-weight="700"');
   // base: fixed / pinned boxes
   const yb = Y(m.base);
   if (m.basePin) s += `<path d="M${x - 2} ${yb}l-11 -7v14z" fill="none" stroke="var(--envl)" stroke-width="2"/>`;
