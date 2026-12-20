@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 09:58 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 10:24 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-20 09:58 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-20 10:24 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-20 09:58';
+window.BUILD = '2026-12-20 10:24';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1802,8 +1802,18 @@ function diag(m, fr, sol, kind, W = 220) {
   for (const cs of sol.cases) { const p = caseSeries(rows, cs.id, isM ? 'M' : 'V'); const [c, d] = CASE[cs.id]; if (p.length > 1) s += `<path d="${path(p, X, fr)}" fill="none" stroke="${c}" stroke-width="1.7" ${d ? `stroke-dasharray="${d}"` : ''}/>`; }
   s += `<path d="${path(A, X, fr)}" fill="none" stroke="var(--envl)"/><path d="${path(B, X, fr)}" fill="none" stroke="var(--envl)"/>`;
   const tag = (v, y) => `<circle cx="${X(v)}" cy="${fr.Y(y)}" r="3" fill="var(--envl)"/>` + lbl(Math.max(26, Math.min(W - 26, X(v))), fr.Y(y) - 6, fu(v), 'var(--envl)');
-  const a = argmaxR(rows, r => isM ? r.Mpos : r.Vabs); if (a) s += tag(isM ? a.Mpos : a.Vabs, a.y);
-  if (isM) { const b = argmaxR(rows, r => -r.Mneg); if (b && b.Mneg < 0) s += tag(b.Mneg, b.y); s += lbl(6, PH - 6, 'פנים', 'var(--muted)', 'start') + lbl(W - 4, PH - 6, 'חוץ', 'var(--muted)', 'end'); }
+  // every peak of the final envelope gets its value: local maxima over ±0.3 m, above 5 % of the largest, 0.5 m apart
+  const peaks = (get, sign) => { const v = rows.map(r => Math.max(0, sign * get(r))), out = [];
+    for (let i = 0; i < rows.length; i++) { if (v[i] < 0.05 * mx) continue; let ok = true;
+      for (let k = Math.max(0, i - 6); k <= Math.min(rows.length - 1, i + 6); k++) if (v[k] > v[i] + 1e-9 || (v[k] === v[i] && k < i)) { ok = false; break; }
+      if (ok && !out.some(o => Math.abs(rows[o].y - rows[i].y) < 0.5)) out.push(i); }
+    return out.map(i => ({ y: rows[i].y, v: sign * v[i] })); };
+  const all = isM ? [...peaks(r => r.Mpos, 1), ...peaks(r => r.Mneg, -1)] : peaks(r => r.Vabs, 1);
+  // labels on one side never sit on top of each other
+  const used = { 1: [], '-1': [] };
+  for (const pk of all.sort((p, q) => Math.abs(q.v) - Math.abs(p.v))) { const side = pk.v >= 0 ? 1 : -1; let yy = fr.Y(pk.y) - 6; while (used[side].some(u => Math.abs(u - yy) < 11)) yy += 11; used[side].push(yy);
+    s += `<circle cx="${X(pk.v)}" cy="${fr.Y(pk.y)}" r="2.6" fill="var(--envl)"/>` + lbl(Math.max(26, Math.min(W - 26, X(pk.v))), yy, fu(pk.v), 'var(--envl)'); }
+  if (isM) s += lbl(6, PH - 6, 'פנים', 'var(--muted)', 'start') + lbl(W - 4, PH - 6, 'חוץ', 'var(--muted)', 'end');
   return fig(isM ? 'מעטפת מומנטים' : 'מעטפת גזירה', `${isM ? u.Mm : u.Fm} · בהרס`, W, s);
 }
 function wkDiag(m, fr, sol, W = 200) {
