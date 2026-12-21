@@ -28,6 +28,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}.seg button{border:0;border-radius:0;min-height:36px}.seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.drhead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:18px 0 8px;padding:8px 12px;border-inline-start:4px solid var(--accent);background:var(--surface-2);border-radius:6px;font-size:15px}.drhead:first-child{margin-top:0}.drhead .k{color:var(--muted);font-size:12.5px}
 </style>
 </head>
 <body>
@@ -60,7 +61,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 08:45 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:07 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +75,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-21 08:45 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 09:07 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-21 08:45';
+window.BUILD = '2026-12-21 09:07';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1759,7 +1760,7 @@ function makeJobs() {
       let slabs = sec ? (sec.slabs || []).slice() : r.m0.s2.slabs.map(s => s.y), demoSlabs = false;
       const slabFrom = sec ? (slabs.length ? 'drawing' : 'none') : slabs.length ? 'wallap' : 'none';
       if (!slabs.length && S.demo) { const top = sec ? sec.top : r.m0.top, b = sec?.exc ?? r.m0.exc; const n = Math.max(1, Math.round((top - 0.3 - b) / 3.2)); slabs = Array.from({ length: n }, (_, i) => +(top - 0.3 - i * (top - 0.3 - b) / n).toFixed(2)); slabs.push(+(b + 1.0).toFixed(2)); demoSlabs = true; }
-      jobs.push({ id, rep: r, sec, title: sec ? sec.title : r.runId, pick, slabs, slabFrom, demoSlabs, approved: false, m: null, sol: null, mt: sec ? match(sec, r.m0) : null });
+      jobs.push({ id, rep: r, sec, drName: k ? (S.drawings.find(d => k.startsWith(d.id + ':')) || {}).name : null, title: sec ? sec.title : r.runId, pick, slabs, slabFrom, demoSlabs, approved: false, m: null, sol: null, mt: sec ? match(sec, r.m0) : null });
     }
   }
   S.jobs = jobs; S.cur = Math.min(S.cur, Math.max(0, jobs.length - 1));
@@ -2099,7 +2100,8 @@ function stepFiles() {
 // ---------- step 3: for every section of the drawing, which WALLAP report to use
 function stepAssign() {
   if (!S.drawings.length) return `<div class="panel"><p>לא נטענה תכנית חתכים, ולכן כל דוח WALLAP יחושב כחתך עצמאי לפי הנתונים שבו.</p></div><div class="footer"><button type="button" data-go="2">חזרה</button><button type="button" class="primary" data-go="4">המשך לבדיקה</button></div>`;
-  return allSecs().map(({ key, s }) => {
+  // grouped by drawing: a heading with the drawing's name, then its sections (also with one drawing)
+  return S.drawings.map(dr => `<div class="drhead"><span class="k">תכנית חתכים</span> <b>${esc(dr.name)}</b> <span class="hint">· ${dr.sections.length} חתכים · ${dr.sections.filter(q => S.assign[dr.id + ':' + q.title]).length} משויכים לדוח</span></div>` + allSecs().filter(o => o.key.startsWith(dr.id + ':')).map(({ key, s }) => {
     const b0 = bestFor(s), b = b0 && b0.cat !== 'none' ? b0 : null, cur = S.assign[key] ?? null;
     return `<div class="panel q"><div class="ask">עבור חתך <span class="chip acc">${esc(s.title)}</span> השתמש בדוח WALLAP:</div>
     <div class="hint"><span class="num" dir="ltr">${el(s.top)} → ${el(s.toe)}</span> · חפירה <span class="num" dir="ltr">${el(s.exc)}</span> · ${s.anchors.length} עוגנים</div>
@@ -2107,7 +2109,7 @@ function stepAssign() {
     <div class="opts">${S.reports.map((r, i) => { const x = match(s, r.m0), rec = b && b.id === r.id;
       return `<label class="opt${rec ? ' rec' : ''}"><input type="radio" name="as-${esc(key)}" data-as="${esc(key)}" value="${r.id}" ${cur === r.id ? 'checked' : ''}><i>${String.fromCharCode(1488 + (i % 22))}</i><span>${esc(r.runId)}<small><span class="num" dir="ltr">${el(r.m0.top)} → ${el(r.m0.toe)}</span> · ${r.m0.anchors.length} עוגנים</small>${rec ? `<em class="recnote">${CAT[x.cat]}</em>` : `<em class="catnote c-${x.cat}">${CATS[x.cat]}</em>`}${x.why.length && (rec || cur === r.id) ? `<em class="whynote">${esc(x.why.slice(0, 2).join(' · '))}</em>` : ''}</span></label>`; }).join('')}
     <label class="opt"><input type="radio" name="as-${esc(key)}" data-as="${esc(key)}" value="" ${cur ? '' : 'checked'}><i>—</i><span>לא לחשב חתך זה</span></label></div></div>`;
-  }).join('') + `<div class="footer"><button type="button" data-go="2">חזרה</button><span class="hint">${nAssigned()} חתכים לחישוב</span><button type="button" class="primary" data-go="4" ${nAssigned() ? '' : 'disabled'}>המשך: בדיקת התאמה</button></div>`;
+  }).join('')).join('') + `<div class="footer"><button type="button" data-go="2">חזרה</button><span class="hint">${nAssigned()} חתכים לחישוב</span><button type="button" class="primary" data-go="4" ${nAssigned() ? '' : 'disabled'}>המשך: בדיקת התאמה</button></div>`;
 }
 const nAssigned = () => S.drawings.length ? allSecs().filter(o => S.assign[o.key] && S.reports.some(r => r.id === S.assign[o.key])).length : S.reports.length;
 // ---------- step 3: pre-calculation check
@@ -2125,7 +2127,7 @@ function stepCheck() {
       return `<div class="seg pick">${opts.map(([v, t]) => `<button type="button" class="pk-${v}" data-pick="${ji}:${r.key}:${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>${cur === 'm' ? `<input type="number" step="0.05" class="maninp" data-man="${ji}:${r.key}" value="${(j.man || {})[r.key] ?? ''}" placeholder="מפלס" aria-label="מפלס ידני">` : ''}`; };
     const body = rows.map(r => `<tr class="sev-${r.st}"><td>${esc(r.label)}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.diff}</td><td><span class="st ${stc[r.st][0]}">${stc[r.st][1]}</span></td><td class="txt">${esc(r.note)}</td><td>${pick(r)}</td></tr>`
       + (r.det ? r.det.map(d => `<tr class="sub sev-${d.st}"><td style="padding-inline-start:22px">עוגן ${d.i}</td><td class="n" colspan="1">${esc(d.w)}</td><td class="n">${esc(d.d)}</td><td></td><td><span class="st ${stc[d.st][0]}">${stc[d.st][1]}</span></td><td class="txt">${esc(d.note)}</td><td></td></tr>`).join('') : '')).join('');
-    return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
+    return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">${j.drName ? `· ${esc(j.drName)} ` : ''}← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
       <div class="tscroll"><table><thead><tr><th>סעיף</th><th class="n">WALLAP</th><th class="n">תכנית</th><th class="n">הפרש</th><th>מצב</th><th>הערה</th><th>לחישוב</th></tr></thead><tbody>${body}</tbody></table></div>
       <h3 style="margin:14px 0 6px">תקרות עתידיות (סמכים במצב הסופי)</h3>
       <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><label class="hint" style="white-space:nowrap">עובי תקרה <input type="number" min="0" max="150" step="5" data-slabt="${ji}" value="${Math.round((j.slabT ?? 0.30) * 100)}" style="width:64px"> ס״מ · סמך במרכז התקרה</label><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : j.sec ? `לא זוהו תקרות בחתך ${esc(j.title)} בתכנית. הזינו את מפלסי התקרות לפי החתך, מופרדים בפסיק.` : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.sec && j.rep.m0.props.length ? `<span class="hint" style="width:100%">לעיון בלבד, ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
@@ -2153,7 +2155,7 @@ function stepResults() {
   const tabs = [['scheme', 'חתך וסכמה סטטית', 'עומסים, סמכים ומעטפות'], ['rebar', 'מעטפות ופריסת ברזל', 'ברזל, רשימה וייצוא'], ['calc', 'חישוב ברזל', 'כפיפה וגזירה לפי התקן'], ['crack', 'סדיקה', 'MSER · MCRACK']];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'scheme';
   return `<div class="jobs">${S.jobs.map((x, i) => `<button type="button" data-job="${i}" aria-pressed="${i === S.cur}">${solveJob(x).crit.length ? '<span style="color:var(--crit)" title="תכן לא תקין">⚠</span> ' : ''}${esc(x.title)} <span class="hint">· ${esc(x.rep.runId)}</span></button>`).join('')}</div>
-  <div class="titleblock"><div><div class="tb-l">חתך</div><div class="tb-v big">${esc(j.title)}</div><div class="tb-s">WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
+  <div class="titleblock"><div><div class="tb-l">חתך</div><div class="tb-v big">${esc(j.title)}</div><div class="tb-s">${j.drName ? esc(j.drName) + ' · ' : ''}WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
     <div><div class="tb-l">קיר</div><div class="tb-v">${pile ? `כלונסאות Ø${Math.round(sc.D * 100)}` : `סלארי ${Math.round(sc.h * 100)}`}</div><div class="tb-s">${pile ? `כל ${sc.s} מ׳` : 'למטר'} · ${m.wallSrc === 'measured' ? '<b style="color:var(--crit)">נמדד בתכנית</b>' : m.wallSrc === 'text' ? 'לפי התכנית' : 'לפי I בדוח'} · כיסוי ${(sc.cover * 100).toFixed(1)}</div></div>
     <div><div class="tb-l">חומרים</div><div class="tb-v">B${sc.fck} · ${sc.fyk === 500 ? 'פ500W' : 'פ400'}</div><div class="tb-s">ת״י 466-1</div></div>
     <div><div class="tb-l">מפלסים</div><div class="tb-v num">${el(m.top)} / ${el(m.exc)}</div><div class="tb-s">ראש / חפירה · תחתית ${el(m.toe)}</div></div>
@@ -2760,7 +2762,7 @@ function calcReport(j) {
     @page{size:A4;margin:12mm 10mm}@media print{.noprint{display:none}.rep{padding:0;max-width:none}.pb{break-before:page}}</style></head><body>
     <div class="bar noprint"><button class="primary" onclick="print()">הדפסה / שמירה כ-PDF</button></div>
     <div class="rep">
-      <div class="hd"><div><div class="k">דוח חישובים · קיר דיפון</div><h1>${esc(j.title)}</h1><div>${wall} · B${sc.fck} · ${sc.fyk === 500 ? 'פ500W' : 'פ400'}</div><div class="k">WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
+      <div class="hd"><div><div class="k">דוח חישובים · קיר דיפון</div><h1>${esc(j.title)}</h1><div>${wall} · B${sc.fck} · ${sc.fyk === 500 ? 'פ500W' : 'פ400'}</div><div class="k">${j.drName ? `תכנית ${esc(j.drName)} · ` : ''}WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
         <div style="text-align:start"><div class="k">תאריך</div><div>${new Date().toLocaleDateString('he-IL')}</div>${ver ? `<div class="k" style="margin-top:4px">גרסת כלי</div><div>${esc(ver)}</div>` : ''}<div class="k" style="margin-top:4px">יחידות</div><div>${u.F === 't' ? 't, m (בטון: kN, mm, MPa)' : 'kN, m, mm, MPa'}</div></div></div>
       ${status}
       <ol class="toc">${H.map(s => `<li>${s.t}</li>`).join('')}</ol>
