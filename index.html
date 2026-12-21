@@ -61,7 +61,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:27 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:35 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -75,12 +75,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-21 09:27 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 09:35 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-21 09:27';
+window.BUILD = '2026-12-21 09:35';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1285,6 +1285,7 @@ const LEVEL_RE = /^\(?([+-]\d{1,3}\.\d{2})\)?$/;
 function normTitle(s0) {
   const s = String(s0).replace(/\s+/g, '');
   if (/^[A-Z]{1,4}[_-]\d{1,3}\**$/i.test(s)) return s;
+  if (/^(SEC|SECTION|EX|S|SC|CS|X)[_.-]?\d{1,3}[A-Z]?\**$/i.test(s)) return s.toUpperCase();   // SEC1, SEC.3, EX1
   const m = s.match(/^(\**)([A-Za-zא-ת]{0,2}\d{0,3}[A-Za-z]?)(\**)-(\**)([A-Za-zא-ת]{0,2}\d{0,3}[A-Za-z]?)(\**)$/);
   if (!m || !m[2] || m[2] !== m[5] || m[2].length > 4) return null;
   const a = m[1].length + m[3].length, b = m[4].length + m[6].length; if (a !== b) return null;
@@ -1304,6 +1305,20 @@ function findTitles(tokens) {
       if (isTitle(acc)) { out.push({ s: normTitle(acc), x: t.x, y: t.y }); break; }
     }
     if (/^חתך$/.test(t.s)) { const n = line.slice(Math.max(0, i - 40), i + 40).find(q => q !== t && Math.abs(q.y - t.y) < 2 && Math.abs(q.x - t.x) < 45 && /^\**[A-Za-zא-ת]?\d{0,3}[A-Za-z]?\**$/.test(q.s) && /[A-Za-zא-ת0-9]/.test(q.s)); if (n && !isTitle(n.s)) { const core = n.s.replace(/\*/g, ''), st = n.s.length - core.length; out.push({ s: core + '*'.repeat(st), x: Math.min(t.x, n.x), y: t.y }); } }
+  }
+  // the scale written under a section ("1:50", usually right below its title): the text just above it, or beside it,
+  // is that section's title whatever its form ("SEC-3", "EX 2", "4", "1*-1*"); a title already found there takes the scale
+  const scales = [];
+  for (let i = 0; i < line.length; i++) { const t = line[i]; let acc = t.s, last = t; let m = acc.match(/^1:(\d{2,3})$/);
+    for (let k = 1; !m && k <= 2; k++) { let n = null; for (let j = i + 1; j < line.length && line[j].y - t.y < 2; j++) { const q = line[j]; if (q.x > last.x && q.x - last.x < 30 && (!n || q.x < n.x)) n = q; } if (!n) break; acc += n.s; last = n; m = acc.match(/^1:(\d{2,3})$/); }
+    if (m) scales.push({ x: t.x, y: t.y, n: +m[1] }); }
+  const ID = /^\**(?:[A-Za-z]{1,7}[_.-]?)?[A-Za-zא-ת]?\d{1,3}[A-Za-z]?\**(?:-\**[A-Za-zא-ת]?\d{0,3}[A-Za-z]?\**)?$|^[A-Za-zא-ת]{1,2}\d?-[A-Za-zא-ת]{1,2}\d?$/;
+  for (const sc of scales) {
+    const near = out.filter(o => Math.abs(o.x - sc.x) < 200 && sc.y - o.y > -6 && sc.y - o.y < 80).sort((p, q) => Math.hypot(p.x - sc.x, p.y - sc.y) - Math.hypot(q.x - sc.x, q.y - sc.y))[0];
+    if (near) { near.sc = sc.n; continue; }
+    const c = tokens.filter(q => ID.test(q.s) && !/^1:/.test(q.s) && Math.abs(q.x - sc.x) < 150 && sc.y - q.y > -4 && sc.y - q.y < 70 && !(Math.abs(q.y - sc.y) < 2 && Math.abs(q.x - sc.x) < 2))
+      .sort((p, q) => (Math.abs(p.x - sc.x) + 2 * Math.abs(sc.y - p.y - 20)) - (Math.abs(q.x - sc.x) + 2 * Math.abs(sc.y - q.y - 20)))[0];
+    if (c) { const n = normTitle(c.s) || c.s.replace(/^(\**)(.*?)$/, (x, st, core) => core + st).toUpperCase(); out.push({ s: n, x: c.x, y: c.y, sc: sc.n, byScale: true }); }
   }
   return out.filter((t, i) => out.findIndex(o => o.s === t.s && Math.abs(o.x - t.x) < 3 && Math.abs(o.y - t.y) < 3) === i);
 }
@@ -1349,7 +1364,9 @@ function readDrawing(tokens, name) {
     const bands = bandsFor(v), sections = [], rejected = [];
     rows.forEach((row, ri) => { const [yTop, yBot] = bands[ri], ts = row.t.slice().sort((a, b) => a.x - b.x);
       ts.forEach((t, i) => { const [x0, x1] = xsFor(ts, i, h), tk = tokens.filter(q => q.x >= x0 && q.x < x1 && q.y > yTop && q.y < yBot);
-        const sec = readSection(tk, t.s); if (sec) { sec.x0 = x0; sec.x1 = x1; sec.yTop = yTop; sec.yBot = yBot; sections.push(sec); } else rejected.push(t.s); }); });
+        const sec = readSection(tk, t.s); if (sec) { sec.x0 = x0; sec.x1 = x1; sec.yTop = yTop; sec.yBot = yBot; if (t.sc) { sec.scaleTxt = t.sc; const fit = Math.abs(sec.scale) / (0.0254 / 72); if (Math.abs(fit - t.sc) / t.sc > 0.03) sec.scaleWarn = `קנה המידה הכתוב 1:${t.sc}, לפי המפלסים 1:${Math.round(fit)}`; }
+          // a title read only from the text above a scale ("4", "SEC 2") counts only when that scale fits the section's levels
+          if (t.byScale && (!t.sc || sec.scaleWarn)) { rejected.push(t.s); return; } sections.push(sec); } else rejected.push(t.s); }); });
     const score = sections.length * 1000 + sections.reduce((a, s) => a + s.labels.length, 0) - sections.reduce((a, s) => a + (s.offScale || 0), 0) * 3;
     if (!best || score > best.score) best = { score, sections, rejected, layout: v + '/' + h };
   }
@@ -2121,7 +2138,8 @@ function stepAssign() {
     return `<div class="panel q"><div class="ask">עבור חתך <span class="chip acc${s.untitled ? ' unk' : ''}">${esc(s.title)}</span> השתמש בדוח WALLAP:</div>
     ${s.dupOf ? `<div class="msg crit" style="margin:6px 0">השם ${esc(s.dupOf)} נקרא בגיליון ליותר מחתך אחד. יש לוודא איזה מהם הוא החתך ${esc(s.dupOf)}, ולתת לאחרים את שמם: <input type="text" data-rename="${esc(key)}" placeholder="שם החתך" style="width:120px"></div>` : ''}
     ${s.untitled ? `<div class="msg crit" style="margin:6px 0">שם החתך לא זוהה בתכנית. הכלי לא נותן לחתך שם משלו. אפשר להקליד כאן את השם כפי שהוא בתכנית: <input type="text" data-rename="${esc(key)}" placeholder="למשל 1*-1*" style="width:120px"></div>` : ''}
-    <div class="hint"><span class="num" dir="ltr">${el(s.top)} → ${el(s.toe)}</span> · חפירה <span class="num" dir="ltr">${el(s.exc)}</span> · ${s.anchors.length} עוגנים</div>
+    <div class="hint"><span class="num" dir="ltr">${el(s.top)} → ${el(s.toe)}</span> · חפירה <span class="num" dir="ltr">${el(s.exc)}</span> · ${s.anchors.length} עוגנים${s.scaleTxt ? ` · קנ״מ 1:${s.scaleTxt}` : ''}</div>
+    ${s.scaleWarn ? `<div class="msg" style="margin:6px 0">⚠ ${esc(s.scaleWarn)}. המדידות בחתך (רוחב קיר) לפי המפלסים; יש לוודא.</div>` : ''}
     ${b ? '' : '<div class="msg crit" style="margin:6px 0">אף דוח לא מתאים לחתך הזה (מספר העוגנים או המפלסים שונים בעליל). מומלץ לא לחשב אותו, או לטעון את הדוח הנכון בשלב 1.</div>'}
     <div class="opts">${S.reports.map((r, i) => { const x = match(s, r.m0), rec = b && b.id === r.id;
       return `<label class="opt${rec ? ' rec' : ''}"><input type="radio" name="as-${esc(key)}" data-as="${esc(key)}" value="${r.id}" ${cur === r.id ? 'checked' : ''}><i>${String.fromCharCode(1488 + (i % 22))}</i><span>${esc(r.runId)}<small><span class="num" dir="ltr">${el(r.m0.top)} → ${el(r.m0.toe)}</span> · ${r.m0.anchors.length} עוגנים</small>${rec ? `<em class="recnote">${CAT[x.cat]}</em>` : `<em class="catnote c-${x.cat}">${CATS[x.cat]}</em>`}${x.why.length && (rec || cur === r.id) ? `<em class="whynote">${esc(x.why.slice(0, 2).join(' · '))}</em>` : ''}</span></label>`; }).join('')}
