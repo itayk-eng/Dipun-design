@@ -28,7 +28,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}.seg button{border:0;border-radius:0;min-height:36px}.seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.drhead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:18px 0 8px;padding:8px 12px;border-inline-start:4px solid var(--accent);background:var(--surface-2);border-radius:6px;font-size:15px}.drhead:first-child{margin-top:0}.drhead .k{color:var(--muted);font-size:12.5px}
+.drhead{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin:26px 0 10px;padding:12px 16px;background:var(--accent);color:#fff;border-radius:8px;font-size:19px;box-shadow:0 2px 6px rgba(0,0,0,.15)}.drhead b{font-size:20px}.drhead:first-child{margin-top:0}.drhead .k,.drhead .hint{color:rgba(255,255,255,.85);font-size:13.5px}.chip.unk{background:#fde8e6;color:#b3261e}
 </style>
 </head>
 <body>
@@ -61,7 +61,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:07 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:27 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -75,12 +75,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-21 09:07 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 09:27 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-21 09:07';
+window.BUILD = '2026-12-21 09:27';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1280,25 +1280,30 @@ const LEVEL_RE = /^\(?([+-]\d{1,3}\.\d{2})\)?$/;
 // EX_1, EX_2*, 1-1, 2*-2*, A-A; both sides of N-N must agree, so lot numbers such as 901-904 are not titles
 // section titles as people write them: EX_1, S-1, 1-1, 2*-2*, A-A, A1-A1, 1a-1a, א-א, also with spaces ("1 - 1").
 // In X-X both sides must agree, so lot numbers such as 901-904 are not titles.
-function isTitle(s0) {
+// a section title in its written form: "1-1", "1*-1*", "A-A", "EX_3". Text pulled from a Hebrew (RTL) sheet can come
+// out with the stars on the other side ("*1-*1"); the title is returned as the sheet shows it ("1*-1*"), or null.
+function normTitle(s0) {
   const s = String(s0).replace(/\s+/g, '');
-  if (/^[A-Z]{1,4}[_-]\d{1,3}\**$/i.test(s)) return true;
-  const m = s.match(/^([A-Za-zא-ת]{0,2}\d{0,3}[A-Za-z]?)(\**)-(.+)$/);
-  return !!(m && m[1] && m[3] === m[1] + m[2] && m[1].length <= 4);
+  if (/^[A-Z]{1,4}[_-]\d{1,3}\**$/i.test(s)) return s;
+  const m = s.match(/^(\**)([A-Za-zא-ת]{0,2}\d{0,3}[A-Za-z]?)(\**)-(\**)([A-Za-zא-ת]{0,2}\d{0,3}[A-Za-z]?)(\**)$/);
+  if (!m || !m[2] || m[2] !== m[5] || m[2].length > 4) return null;
+  const a = m[1].length + m[3].length, b = m[4].length + m[6].length; if (a !== b) return null;
+  return m[2] + '*'.repeat(a) + '-' + m[2] + '*'.repeat(a);
 }
+function isTitle(s0) { return normTitle(s0) != null; }
 const TITLE_RE = { test: isTitle };
 // titles split into several words on the sheet ("1", "-", "1" or "חתך", "1-1") are joined first
 function findTitles(tokens) {
   const out = [], line = tokens.slice().sort((a, b) => a.y - b.y || a.x - b.x);
   for (let i = 0; i < line.length; i++) {
     const t = line[i]; let acc = t.s, last = t;
-    if (isTitle(acc)) { out.push(t); continue; }
+    if (isTitle(acc)) { out.push({ ...t, s: normTitle(acc) }); continue; }
     for (let k = 1; k <= 3; k++) {
       let n = null; for (let j = i + 1; j < line.length && line[j].y - t.y < 2; j++) { const q = line[j]; if (q.x > last.x && q.x - last.x < 14 + 7 * last.s.length && (!n || q.x < n.x)) n = q; }
       if (!n) break; acc += n.s; last = n;
-      if (isTitle(acc)) { out.push({ s: acc, x: t.x, y: t.y }); break; }
+      if (isTitle(acc)) { out.push({ s: normTitle(acc), x: t.x, y: t.y }); break; }
     }
-    if (/^חתך$/.test(t.s)) { const n = line.slice(Math.max(0, i - 40), i + 40).find(q => q !== t && Math.abs(q.y - t.y) < 2 && Math.abs(q.x - t.x) < 80 && /^[A-Za-zא-ת0-9*_-]{1,8}$/.test(q.s)); if (n && !isTitle(n.s)) out.push({ s: n.s, x: Math.min(t.x, n.x), y: t.y }); }
+    if (/^חתך$/.test(t.s)) { const n = line.slice(Math.max(0, i - 40), i + 40).find(q => q !== t && Math.abs(q.y - t.y) < 2 && Math.abs(q.x - t.x) < 45 && /^\**[A-Za-zא-ת]?\d{0,3}[A-Za-z]?\**$/.test(q.s) && /[A-Za-zא-ת0-9]/.test(q.s)); if (n && !isTitle(n.s)) { const core = n.s.replace(/\*/g, ''), st = n.s.length - core.length; out.push({ s: core + '*'.repeat(st), x: Math.min(t.x, n.x), y: t.y }); } }
   }
   return out.filter((t, i) => out.findIndex(o => o.s === t.s && Math.abs(o.x - t.x) < 3 && Math.abs(o.y - t.y) < 3) === i);
 }
@@ -1349,8 +1354,16 @@ function readDrawing(tokens, name) {
     if (!best || score > best.score) best = { score, sections, rejected, layout: v + '/' + h };
   }
   const secs = best ? best.sections : [];
+  nameUnnamed(secs);
   floorSlabs(secs, tokens);
   return { name, sections: secs, rejected: best ? best.rejected : [], layout: best && best.layout };
+}
+// a section whose title could not be read is never given a made-up name: it says so, with where it stands on the sheet
+const UNNAMED = 'שם חתך לא מזוהה';
+const ORD = ['הראשון', 'השני', 'השלישי', 'הרביעי', 'החמישי', 'השישי', 'השביעי', 'השמיני', 'התשיעי', 'העשירי'];
+function nameUnnamed(secs) {
+  const un = secs.filter(s => s.untitled || s.title === UNNAMED).sort((a, b) => (b.x0 + b.x1) - (a.x0 + a.x1));
+  un.forEach((s, i) => { s.untitled = true; s.title = un.length > 1 ? `${UNNAMED} · ${ORD[i] || 'מס׳ ' + (i + 1)} מימין בגיליון` : UNNAMED; });
 }
 // no titles on the sheet: every group of level labels standing apart (a column of levels beside a wall) is a section,
 // named חתך 1, 2 … from the right, as a Hebrew sheet reads
@@ -1377,9 +1390,9 @@ function readUntitled(tokens, name) {
   const sections = [], rejected = [];
   groups.sort((a, b) => b.xMin - a.xMin).forEach((g, i) => {
     const x0 = g.xMin - 300, x1 = g.xMax + 300, tk = tokens.filter(q => q.x >= x0 && q.x < x1);
-    const sec = readSection(tk, `חתך ${i + 1}`); if (sec) { Object.assign(sec, { x0, x1, yTop: -1e9, yBot: 1e9, untitled: true }); sections.push(sec); } else rejected.push(`קבוצה ${i + 1}`);
+    const sec = readSection(tk, UNNAMED); if (sec) { Object.assign(sec, { x0, x1, yTop: -1e9, yBot: 1e9, untitled: true }); sections.push(sec); } else rejected.push(`קבוצה ${i + 1}`);
   });
-  sections.forEach((s, i) => s.title = `חתך ${i + 1}`);
+  nameUnnamed(sections);
   floorSlabs(sections, tokens);
   return { name, sections, rejected, layout: 'untitled' };
 }
@@ -1626,7 +1639,9 @@ function diagnose(tk, name) {
 }
 function addDrawing(tokens, name, pre) { const d = pre || readDrawing(tokens, name);
   // the same title twice on one sheet (a view placed twice, a repeated label) gets a running number, so each is its own section
-  { const seen = {}; for (const q of d.sections) { seen[q.title] = (seen[q.title] || 0) + 1; if (seen[q.title] > 1) q.title += ` (${seen[q.title]})`; } } if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.layout === 'untitled') S.notes = (S.notes || []).concat(`${name}: לא נמצאו כותרות חתכים בטקסט, ולכן החתכים נקראו לפי קבוצות המפלסים ונקראים "חתך 1", "חתך 2"… מימין לשמאל. ודאו בשלב השיוך איזה חתך הוא איזה.`);
+  { // the same title read for more than one section: no made-up numbers; every one of them says so, with where it stands
+    const by = {}; for (const q of d.sections) (by[q.title] = by[q.title] || []).push(q);
+    for (const [t, L] of Object.entries(by)) if (L.length > 1) L.sort((a, b) => (b.x0 + b.x1) - (a.x0 + a.x1)).forEach((q, i) => { q.dupOf = t; q.title = `${t} · שם כפול בגיליון, ${ORD[i] || 'מס׳ ' + (i + 1)} מימין`; }); } if (!d.sections.length) return `${esc(name)}: הקובץ לא נראה כתכנית חתכים ולא נטען. בתכנית חתכים המפלסים יושבים על ציר אנכי אחד בקנה מידה; כאן לא נמצא חתך כזה (ייתכן שזו תכנית קומה או פרט).`; if (d.layout === 'untitled') S.notes = (S.notes || []).concat(`${name}: לא נמצאו כותרות חתכים בטקסט, ולכן החתכים נקראו לפי קבוצות המפלסים ונקראים "חתך 1", "חתך 2"… מימין לשמאל. ודאו בשלב השיוך איזה חתך הוא איזה.`);
   if (d.rejected.length) S.notes = (S.notes || []).concat(`${name}: ${d.rejected.length} כותרות (${d.rejected.slice(0, 6).join(', ')}) לא זוהו כחתך ולא נכללו.`); d.id = 'd' + (S.nid = (S.nid || 0) + 1); S.drawings.push(d); return ''; }
 // ---- what is this file? Read it both ways, score each reading, and keep the one that is clearly better.
 // When neither is clearly better the engineer is asked; a file card can always be switched to the other type.
@@ -2103,7 +2118,9 @@ function stepAssign() {
   // grouped by drawing: a heading with the drawing's name, then its sections (also with one drawing)
   return S.drawings.map(dr => `<div class="drhead"><span class="k">תכנית חתכים</span> <b>${esc(dr.name)}</b> <span class="hint">· ${dr.sections.length} חתכים · ${dr.sections.filter(q => S.assign[dr.id + ':' + q.title]).length} משויכים לדוח</span></div>` + allSecs().filter(o => o.key.startsWith(dr.id + ':')).map(({ key, s }) => {
     const b0 = bestFor(s), b = b0 && b0.cat !== 'none' ? b0 : null, cur = S.assign[key] ?? null;
-    return `<div class="panel q"><div class="ask">עבור חתך <span class="chip acc">${esc(s.title)}</span> השתמש בדוח WALLAP:</div>
+    return `<div class="panel q"><div class="ask">עבור חתך <span class="chip acc${s.untitled ? ' unk' : ''}">${esc(s.title)}</span> השתמש בדוח WALLAP:</div>
+    ${s.dupOf ? `<div class="msg crit" style="margin:6px 0">השם ${esc(s.dupOf)} נקרא בגיליון ליותר מחתך אחד. יש לוודא איזה מהם הוא החתך ${esc(s.dupOf)}, ולתת לאחרים את שמם: <input type="text" data-rename="${esc(key)}" placeholder="שם החתך" style="width:120px"></div>` : ''}
+    ${s.untitled ? `<div class="msg crit" style="margin:6px 0">שם החתך לא זוהה בתכנית. הכלי לא נותן לחתך שם משלו. אפשר להקליד כאן את השם כפי שהוא בתכנית: <input type="text" data-rename="${esc(key)}" placeholder="למשל 1*-1*" style="width:120px"></div>` : ''}
     <div class="hint"><span class="num" dir="ltr">${el(s.top)} → ${el(s.toe)}</span> · חפירה <span class="num" dir="ltr">${el(s.exc)}</span> · ${s.anchors.length} עוגנים</div>
     ${b ? '' : '<div class="msg crit" style="margin:6px 0">אף דוח לא מתאים לחתך הזה (מספר העוגנים או המפלסים שונים בעליל). מומלץ לא לחשב אותו, או לטעון את הדוח הנכון בשלב 1.</div>'}
     <div class="opts">${S.reports.map((r, i) => { const x = match(s, r.m0), rec = b && b.id === r.id;
@@ -2850,6 +2867,9 @@ app.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.file != null) { const f = [...t.files]; t.value = ''; if (f.length) openFiles(f); return; }
   if (t.dataset.as) { S.assign[t.dataset.as] = t.value || null; render(); return; }
+  if (t.dataset.rename != null) { const key = t.dataset.rename, v = t.value.trim().replace(/\s+/g, ''); if (!v) return; const [did] = key.split(/:(.*)/s), d = S.drawings.find(x => x.id === did), sec = secByKey(key);
+    if (!d || !sec) return; if (d.sections.some(q => q !== sec && q.title === v)) { showMsg(`בתכנית כבר יש חתך בשם ${esc(v)}.`, 'crit'); return; }
+    const nk = did + ':' + v; if (key in S.assign) { S.assign[nk] = S.assign[key]; delete S.assign[key]; } sec.title = v; sec.untitled = false; sec.dupOf = null; sec.renamed = true; render(); return; }
   if (t.dataset.slabt != null) { const j = S.jobs[+t.dataset.slabt], v = +t.value; if (isFinite(v) && v >= 0) { j.slabT = v / 100; resetJob(j); render(); } return; }
   if (t.dataset.slabs != null) { const j = S.jobs[+t.dataset.slabs]; j.slabs = listOf(t.value.replace(/\+/g, '')).sort((a, b) => b - a); resetJob(j); render(); return; }
   if (t.dataset.wk) { const j = curJob(); keepOver(j, 'sec.wkLim', +t.dataset.wk); resetJob(j); render(); return; }
