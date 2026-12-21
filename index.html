@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 08:22 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 08:45 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-21 08:22 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 08:45 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-21 08:22';
+window.BUILD = '2026-12-21 08:45';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -624,6 +624,25 @@ if (typeof module !== 'undefined') module.exports = { parseWallap };
 const GW = 9.81;
 
 // Build the editable model of one section from a parsed WALLAP report
+// ---- the wall from WALLAP's I (per m run) when nothing else says what it is.
+// Slurry: I = b·h³/12 with b = 1 m, h from the office widths. Piles: I = π·D⁴/64/s, common diameters and spacings
+// (5 cm steps). Returns the best match with its error; piles also list the other combinations that fit.
+const PANEL_H = [0.4, 0.5, 0.6, 0.64, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0];
+const PILE_D = [0.4, 0.45, 0.5, 0.6, 0.65, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.5];
+const iPanel = h => h ** 3 / 12, iPile = (D, s) => Math.PI * D ** 4 / 64 / s;
+function wallFromI(I, hint) {
+  if (!(I > 0)) return null;
+  const pan = PANEL_H.map(h => ({ type: 'panel', h, err: Math.abs(iPanel(h) - I) / I })).sort((a, b) => a.err - b.err)[0];
+  const piles = [];
+  for (const D of PILE_D) for (let s = D; s <= 3 * D + 1e-9; s = +(s + 0.05).toFixed(2)) { const err = Math.abs(iPile(D, s) - I) / I; if (err <= 0.03) piles.push({ type: 'pile', D, s, err, gap: s - D }); }
+  // a pile row: a clear gap of about 10 cm between piles is the usual; then the closest fit
+  piles.sort((a, b) => (Math.abs(a.gap - 0.10) > 0.11) - (Math.abs(b.gap - 0.10) > 0.11) || a.err - b.err);
+  const pileHint = /pile|כלונס/i.test(hint || ''), panelOk = pan.err <= 0.03;
+  if (pileHint && piles.length) return { ...piles[0], alts: piles.slice(1, 4), approx: piles[0].err > 0.01 };
+  if (panelOk) return { ...pan, alts: piles.slice(0, 3), approx: pan.err > 0.01 };
+  if (piles.length) return { ...piles[0], alts: piles.slice(1, 4), approx: piles[0].err > 0.01 };
+  return { ...pan, approx: true };
+}
 function buildModel(R, name) {
   const kn = /kn/i.test(R.meta.forceUnit || R.meta.units || '') ? 1 : GW;   // report force unit -> kN
   const ss = R.derived?.stageState || [];
@@ -648,10 +667,9 @@ function buildModel(R, name) {
   const props = R.struts.filter(isProp).map(a => ({ no: a.no, y: a.elev, ...maxF(a) }));
   const env = (R.summary.envelope || []).map(e => ({ y: e.y, Mmax: e.MMax * kn, Mmin: e.MMin * kn, Vmax: e.VMax * kn, Vmin: e.VMin * kn, dMax: e.dMax, dMin: e.dMin }));
   const I = R.wall.I || 0.01;
-  let D = 0.6, s = 0.8;
-  for (const d of [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2]) { const sp = Math.PI * d ** 4 / 64 / I; if (sp >= d + 0.1 - 1e-9) { D = d; s = Math.round(sp * 20) / 20; break; } }
-  const hEq = Math.cbrt(12 * I), h = [0.5, 0.6, 0.8, 1.0].find(v => v >= hEq - 0.05) || 1.0;
-  const pileName = /pile|כלונס/i.test(R.meta.runId || name);
+  const wf = wallFromI(I, (R.meta.runId || '') + ' ' + (name || '')) || { type: 'panel', h: 0.6 };
+  const pileName = wf.type === 'pile';
+  const D = wf.D || 0.6, s = wf.s || 0.7, h = wf.h || PANEL_H.reduce((a, v) => Math.abs(iPanel(v) - I) < Math.abs(iPanel(a) - I) ? v : a, 0.6);
   // final-state supports: props left in the last WALLAP stage (the consultant's slabs), else an example to edit
   const base = exc;
   const lastStruts = new Set(last.struts || []);
@@ -671,7 +689,7 @@ function buildModel(R, name) {
       sp: 0.20, lbF: 60, Lmin: 5, Lmax: 16, noSteel: 0.5, starter: 0.5, ancClear: 0.5,
       stTop: 2.0, stTopSp: 0.10, sMax: 0.20, rhoW: 0.001, pileStMin: 8, pileStSp: 0.15, spMain: 'auto', legs: 4, wkLim: 0.3, crackOn: true, dMax1: 25,
       stMin: 8, stDmax: 10, pileTie: 'spiral', fluid: 'bentonite', ancMax: 60, bondPoor: true, act: 1.0 },
-    guessed: { D, s, h }
+    guessed: { D, s, h }, wallI: wf
   };
 }
 
@@ -967,12 +985,13 @@ function solve(m) {
   if (stir.short) warn.push(pile ? `ספירלה Ø${stir.short.d}@10 לא מספיקה לגזירה. יש להגדיל את החתך או את קוטר הספירלה.` : `חישוקים Ø${stir.short.d}@10 עם ${stir.short.legs} רגליים לא מספיקים לגזירה. יש להוסיף קלמרות או לעבור לקוטר ${stir.short.next || 'גדול יותר'}.`);
   if (m.s2.on && finalMode === 'mechanism') warn.push('מכניזם: במצב הסופי אין סמכים מעל הבסיס הפרקי (העוגנים אינם סמכים במצב הסופי), ולכן אין פתרון. הגדר תקרות כסמכים או שנה את תנאי השפה בבסיס לריתום (קונזולה).');
   if (m.s2.on && finalMode === 'cantilever') warn.push('אין תקרות כסמכים: במצב הסופי הקיר נבדק כקונזולה רתומה בבסיס. העוגנים אינם סמכים במצב הסופי.');
+  if (m.wallMismatch) warn.push(m.wallMismatch);
   if (rows.some(r => !r.okM)) warn.push('בחלק מהמפלסים החתך אינו מספיק לכפיפה גם בזיון מרבי. יש להגדיל את החתך.');
   for (const cs of cases) if (cs.note) warn.push(cs.label + ': ' + cs.note);
   gov.wk = argmax(rows, r => Math.max(r.ckOut.wk, r.ckIn.wk));
   if (sc.crackOn && Math.max(gov.wk.ckOut.wk, gov.wk.ckIn.wk) > sc.wkLim + 1e-6) warn.push('רוחב הסדק עולה על המותר באחד המפלסים.');
   // design not valid: the messages an engineer must act on (not layout hints)
-  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב|^מכניזם|יותר מהמרבי|אינו מספיק לכיסוי/.test(w));
+  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב|^מכניזם|יותר מהמרבי|אינו מספיק לכיסוי|אינו תואם את החתך/.test(w));
   return { m, cases, rows, L, stir, gov, per, g, warn, crit, expo, finalMode, ancSup };
 }
 function argmax(a, f) { let b = a[0]; for (const x of a) if (f(x) > f(b)) b = x; return b; }
@@ -1363,6 +1382,17 @@ function readUntitled(tokens, name) {
   floorSlabs(sections, tokens);
   return { name, sections, rejected, layout: 'untitled' };
 }
+// the wall as written next to a section: piles "Ø60@70" (or reversed by RTL extraction "70@60Ø"), slurry "קיר סלארי 64"
+const WALL_H = [40, 50, 60, 64, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200];
+function wallSpec(tk) {
+  for (const t of tk) { let m = t.s.match(/[Øø∅ΦφΦ]\s*(\d{2,3})\s*@\s*(\d{2,3})/), D, sp;
+    if (m) { D = +m[1]; sp = +m[2]; } else if ((m = t.s.match(/(\d{2,3})\s*@\s*(\d{2,3})\s*[Øø∅ΦφΦ]/))) { sp = +m[1]; D = +m[2]; }
+    if (D >= 30 && D <= 200 && sp >= D && sp <= 4 * D) return { type: 'pile', D: D / 100, s: sp / 100, src: 'text', txt: `Ø${D}@${sp}` }; }
+  for (const k of tk.filter(t => /סלארי|סלרי|slurry|diaphragm/i.test(t.s))) {
+    const near = tk.filter(t => Math.abs(t.y - k.y) < 16 && Math.abs(t.x - k.x) < 170).sort((p, q) => Math.abs(p.x - k.x) - Math.abs(q.x - k.x));
+    for (const t of near) { const m = t.s.replace(/["'״׳]/g, '').match(/^(?:ע=|t=|h=|b=)?(\d{2,3})(?:סמ|cm)?$/i); if (m && WALL_H.includes(+m[1])) return { type: 'panel', h: +m[1] / 100, src: 'text', txt: `${k.s} ${t.s}` }; } }
+  return null;
+}
 function readSection(tk, title) {
   const lv = levelsOf(tk);
   if (lv.length < 2) return null;
@@ -1421,7 +1451,7 @@ function readSection(tk, title) {
   const bars = tk.filter(q => /^\d{1,2}@\d{2}$/.test(q.s)).map(q => q.s);
   const lens = tk.filter(q => /^L=\d+$/.test(q.s)).map(q => q.s);
   const others = [...new Set(lv.filter(l => ![top, toe, exc, ...anchors.map(a => a.y)].some(v => v != null && Math.abs(v - l.v) < 0.005)).map(l => (l.par ? '(' : '') + (l.v >= 0 ? '+' : '') + l.v.toFixed(2) + (l.par ? ')' : '')))];
-  return { offScale: all.length - main.length, title, top, toe: toeV, toeOff, exc, wt: wtD, cage, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y, kind: l.kind })), slabs: [] };
+  return { wall: wallSpec(tk), offScale: all.length - main.length, title, top, toe: toeV, toeOff, exc, wt: wtD, cage, gl: top, anchors, bars: [...new Set(bars)], lens, others, scale: slope, icpt, labels: main.map(l => ({ v: l.v, x: l.x, y: l.y, kind: l.kind })), slabs: [] };
 }
 // Future slabs are drawn as grey bands on the excavation side without a level text. Find them on the rendered page.
 // px(x, y) -> [r, g, b] in page units (1 px = 1 pt, same frame as the text tokens)
@@ -1497,6 +1527,61 @@ async function pdfTokens(lib, data) {
   }
   return out;
 }
+// no width written on the sheet: measure the wall between its two long vertical edges, at the section's own scale.
+// The width is snapped to the office widths (within 3 cm) and marked as measured, for the engineer to confirm.
+async function measureWall(sec, pages) {
+  const lab = sec.labels; if (lab.length < 2 || !(sec.scale < 0)) return;
+  const yOf = v => (v - sec.icpt) / sec.scale, K = 2;
+  const xs = lab.map(l => l.x), xMid = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const yA = yOf(sec.top - 0.3), yB = yOf(Math.max(sec.exc ?? sec.top - 6, sec.top - 8)); if (!(yB > yA + 40)) return;
+  const R = { x: Math.min(...xs) - 360, y: yA, w: Math.max(...xs) - Math.min(...xs) + 720, h: yB - yA };
+  const P = pages.find(q => R.y + R.h / 2 >= q.off && R.y + R.h / 2 < q.off + q.h + 200); if (!P) return;
+  const ry = R.y - P.off, W = Math.ceil(R.w * K), H = Math.ceil(R.h * K);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  await P.page.render({ canvasContext: ctx, viewport: P.page.getViewport({ scale: K, offsetX: -R.x * K, offsetY: -ry * K }) }).promise;
+  const img = ctx.getImageData(0, 0, W, H).data; c.width = c.height = 0;
+  // columns dark along almost the whole height are the long vertical lines
+  const ratio = new Float32Array(W);
+  for (let X = 0; X < W; X++) { let n = 0; for (let Y = 0; Y < H; Y += 2) { const k = (Y * W + X) * 4; if ((img[k] + img[k + 1] + img[k + 2]) / 3 < 120) n++; } ratio[X] = n / Math.ceil(H / 2); }
+  const lines = []; for (let X = 0; X < W; X++) if (ratio[X] >= 0.8) { const L = lines[lines.length - 1]; if (L && X - L.b <= 2) L.b = X; else lines.push({ a: X, b: X }); }
+  const at = lines.map(L => R.x + (L.a + L.b) / 2 / K), mpp = Math.abs(sec.scale);
+  let best = null;
+  // 1. a wall drawn filled: a strip of columns of one even, non-white colour along the whole height; its edges (with the
+  //    outline line beside it, if any) give the width
+  const colC = X => { const px = []; for (let Y = 0; Y < H; Y += 3) { const k = (Y * W + X) * 4; px.push([img[k], img[k + 1], img[k + 2]]); }
+    const med = [0, 1, 2].map(c => px.map(p => p[c]).sort((a, b) => a - b)[px.length >> 1]); const ev = px.filter(p => Math.abs(p[0] - med[0]) + Math.abs(p[1] - med[1]) + Math.abs(p[2] - med[2]) < 40).length / px.length;
+    const lum = (med[0] + med[1] + med[2]) / 3; return { med, ev, ok: ev >= 0.7 && lum < 245 && lum > 120 }; };
+  const C = Array.from({ length: W }, (_, X) => colC(X)), lumC = c => (c.med[0] + c.med[1] + c.med[2]) / 3, satC = c => Math.max(...c.med) - Math.min(...c.med);
+  const fillCol = c => c.ok && (lumC(c) < 232 || satC(c) > 15), edge = X => X >= 0 && X < W && (ratio[X] >= 0.8 || lumC(C[X]) < 150);
+  const strips = []; let cur = null;
+  for (let X = 0; X < W; X++) { const c = C[X]; if (fillCol(c) && !edge(X) && cur && Math.abs(c.med[0] - cur.med[0]) + Math.abs(c.med[1] - cur.med[1]) + Math.abs(c.med[2] - cur.med[2]) < 40 && X - cur.b <= 1) cur.b = X; else if (fillCol(c) && !edge(X)) { cur = { a: X, b: X, med: c.med }; strips.push(cur); } else cur = null; }
+  for (const st of strips) { let a = st.a, b = st.b; const eA = edge(a - 1) || edge(a - 2), eB = edge(b + 1) || edge(b + 2); if (!eA && !eB) continue;   // a wall has its outline on at least one side
+    // width between the outline lines' centres where they are found, else to the edge of the fill
+    const xa = R.x + a / K, xb = R.x + (b + 1) / K, la = at.find(x => Math.abs(x - xa) <= 2), lb = at.find(x => Math.abs(x - xb) <= 2);
+    const w = ((lb ?? xb) - (la ?? xa)) * mpp; if (w < 0.25 || w > 2.2) continue;
+    const snap = WALL_H.map(v => v / 100).reduce((p, v) => Math.abs(v - w) < Math.abs(p - w) ? v : p, 0.4); if (Math.abs(snap - w) > 0.035) continue;
+    const sc = Math.abs(R.x + (a + b) / 2 / K - xMid) + 400 * Math.abs(snap - w) - 1000;
+    if (!best || sc < best.sc) best = { sc, w, snap, fill: true }; }
+  // 2. otherwise two long edge lines, only when one such pair alone sits by the level labels (no guessing between several)
+  const pairs = [];
+  if (!best) for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+    const w = (at[j] - at[i]) * mpp; if (w < 0.25 || w > 2.2) continue;
+    const snap = WALL_H.map(v => v / 100).reduce((a, v) => Math.abs(v - w) < Math.abs(a - w) ? v : a, 0.4); if (Math.abs(snap - w) > 0.03) continue;
+    const inside = at.filter(x => x > at[i] + 0.5 && x < at[j] - 0.5).length;
+    // a wall drawn filled (one even colour between its edges) beats any other pair; soil hatch is not even, white is not a fill
+    const X0 = Math.round((at[i] - R.x) * K) + 3, X1 = Math.round((at[j] - R.x) * K) - 3; let fill = 0;
+    if (X1 > X0) { const px = []; for (let Y = 0; Y < H; Y += 4) for (let X = X0; X <= X1; X += 2) { const k = (Y * W + X) * 4; px.push([img[k], img[k + 1], img[k + 2]]); }
+      const med = [0, 1, 2].map(c => px.map(p => p[c]).sort((a, b) => a - b)[px.length >> 1]), white = med.every(v => v > 242);
+      const even = px.filter(p => Math.abs(p[0] - med[0]) + Math.abs(p[1] - med[1]) + Math.abs(p[2] - med[2]) < 30).length / px.length;
+      fill = white ? 0 : even; }
+    const sc = Math.abs((at[i] + at[j]) / 2 - xMid) + 400 * Math.abs(snap - w) + inside * 150 - (fill > 0.8 ? 600 * fill : 0);
+    if (Math.abs((at[i] + at[j]) / 2 - xMid) < 90 && !inside) pairs.push({ sc, w, snap });
+  }
+  // a lone pair of lines is too easy to mistake (dimension lines, bars): only an outlined fill counts as the wall
+  void pairs;
+  if (best) sec.wallMeas = { w: +best.w.toFixed(3), h: best.snap, src: 'measured' };
+}
 // render the drawing pages and look for the grey future slabs next to every section
 async function findSlabs(lib, data, d) {
   try {
@@ -1505,6 +1590,7 @@ async function findSlabs(lib, data, d) {
     // each section: render only its slab strip, 3 px per pt (≈ 1 cm at 1:100), small enough for phones
     const K = 3;
     for (const sec of d.sections) {
+      if (!sec.wall) try { await measureWall(sec, pages); } catch (e) { console.warn('wall measure failed', e); }
       if (sec.slabsText && sec.slabsText.length) { sec.slabs = sec.slabsText.slice(); sec.slabSrc = 'text'; continue; }   // floors written on the sheet
       const R = slabRegion(sec); if (!R) { sec.slabs = []; continue; }
       const P = pages.find(q => R.y + R.h / 2 >= q.off && R.y + R.h / 2 < q.off + q.h + 200); if (!P) { sec.slabs = []; continue; }
@@ -1691,6 +1777,21 @@ function pairAnchors(wa, da) {
 // severity: ok · y = conservative difference (WALLAP is on the safe side) · o = check now · r = critical · miss
 const SEV = { ok: 0, y: 1, o: 2, r: 3, miss: 3 };
 const worst = a => a.reduce((p, c) => SEV[c] > SEV[p] ? c : p, 'ok');
+// the wall in the report (from I) against the wall on the drawing (written, or measured at the drawing's scale)
+const wName = w => !w ? '–' : w.type === 'pile' ? `כלונסאות Ø${Math.round(w.D * 100)}${w.s ? ` @${Math.round(w.s * 100)}` : ''}` : w.type === 'panel' ? `סלארי ${Math.round(w.h * 100)} ס״מ` : `רוחב ${Math.round(w.w * 100)} ס״מ`;
+function wallCompare(j) {
+  const wi = buildModel(j.rep.R, j.rep.runId).wallI, I = j.rep.R.wall.I, d = j.sec;
+  const txt = d && d.wall, meas = d && !txt && d.wallMeas;
+  const draw = txt ? d.wall : meas ? { type: wi && wi.type === 'pile' ? 'pile' : 'panel', D: d.wallMeas.h, h: d.wallMeas.h, s: wi && wi.type === 'pile' ? wi.s : null, measured: true, raw: d.wallMeas.w } : null;
+  const src = txt ? 'text' : meas ? 'measured' : 'wallap';
+  if (!d) return { wi, src, draw: null };
+  if (!draw) return { wi, src, draw: null, st: 'o', note: `רוחב הקיר לא כתוב בתכנית ולא נמדד. הקיר נלקח מ-I בדוח: ${wName(wi)}${wi && wi.approx ? ' (בקירוב)' : ''}. יש לוודא.` };
+  let bad = false, why = '';
+  if (wi && draw.type !== wi.type && !(draw.measured)) { bad = true; why = `בדוח ${wi.type === 'pile' ? 'כלונסאות' : 'סלארי'} ובתכנית ${draw.type === 'pile' ? 'כלונסאות' : 'סלארי'}`; }
+  else if (I > 0) { const Id = draw.type === 'pile' ? (draw.s ? Math.PI * draw.D ** 4 / 64 / draw.s : null) : draw.h ** 3 / 12; if (Id && Math.abs(Id - I) / I > 0.05) { bad = true; why = `I בדוח ${Math.round(I * 1e8).toLocaleString('en-US')} cm⁴/m, לפי התכנית ${Math.round(Id * 1e8).toLocaleString('en-US')} cm⁴/m`; } }
+  const how = draw.measured ? ` (נמדד בתכנית לפי קנה המידה: ${Math.round(draw.raw * 100)} ס״מ, עוגל ל-${Math.round(draw.h * 100)})` : ` (כתוב בתכנית: ${esc(draw.txt || '')})`;
+  return { wi, src, draw, bad, st: bad ? 'r' : draw.measured ? 'y' : 'ok', note: bad ? `סוג הקיר בדוח WALLAP אינו תואם את החתך: ${why}. הדוח: ${wName(wi)}, החתך: ${wName(draw)}${how}.` : draw.measured ? `רוחב הקיר נמדד בתכנית לפי קנה המידה${how}. יש לוודא.` : '' };
+}
 function checks(j) {
   const w = j.rep.m0, d = j.sec, out = [], T5 = 0.05;
   const row = (key, label, wv, dv, judge) => { const diff = dv == null || wv == null ? null : wv - dv;
@@ -1706,6 +1807,7 @@ function checks(j) {
   const eW = w.exc - w.toe, eD = d && d.toe != null ? (d.exc ?? w.exc) - d.toe : null;
   row('toe', 'תחתית קיר · הטמנה', w.toe, d?.toe, x => eD != null && eD < eW - T5 ? ['o', `הטמנה אצל היועץ ${eW.toFixed(2)} מ׳ (חובה), בתכנית ${eD.toFixed(2)} מ׳ בלבד. נדרש לבחון מיד`] : ['y', `הקיר בתכנית ${x > 0 ? 'עמוק' : 'רדוד'} ב-${m2(x)} מ׳ מ-WALLAP; ההטמנה בתכנית ${eD != null ? eD.toFixed(2) : '?'} מ׳ ≥ ${eW.toFixed(2)} מ׳ הנדרשים`]);
   // K0 of the layers along the wall (default: from the report); the office value is 0.5
+  { const wc = wallCompare(j); out.push({ key: 'wall', noPick: true, wallX: !!wc.bad, label: 'סוג ומידות הקיר', w: wName(wc.wi) + (wc.wi && wc.wi.approx ? ' ≈' : ''), d: wc.draw ? wName(wc.draw) + (wc.draw.measured ? ' (נמדד)' : '') : '–', diff: '', st: wc.st || 'ok', note: wc.note || '' }); }
   const kl = w.layers.filter((l, i) => i === 0 || l.top > w.toe), kx = kl.filter(l => Math.abs(l.K0 - 0.5) > 0.005);
   out.push({ key: 'k0', noPick: true, label: 'K0 לחץ במנוחה (מצב סופי)', w: kl.map(l => l.K0).join(' / '), d: '0.5', diff: '', st: kx.length ? 'o' : 'ok', note: kx.length ? `K0 בדוח שונה מ-0.5: ${kx.map(l => `${l.name} ${l.K0}`).join(', ')}. ברירת המחדל לפי הדוח; אפשר לשנות בהגדרות ל-K0 = 0.5.` : '' });
   const wa = w.anchors, da = d ? d.anchors : [], cnt = d && wa.length !== da.length;
@@ -1738,6 +1840,10 @@ function buildJobModel(j) {
   { const M = j.man || {}, on = k => P[k] === 'm' && M[k] != null && isFinite(M[k]);
     if (on('top')) m.top = M.top; if (on('gl')) m.gl = M.gl; if (on('toe')) m.toe = M.toe; if (on('wt')) m.wt = M.wt;
     if (on('exc')) { m.exc = M.exc; m.base = M.exc; m.excManual = true; } }
+  // the wall: as written on the drawing, else as measured on it, else from WALLAP's I. A drawing that disagrees with
+  // the report is a critical mismatch (the report's forces belong to another stiffness).
+  { const ws = wallCompare(j); m.wallSrc = ws.src; m.wallMismatch = ws.bad ? ws.note : null;
+    if (ws.draw) { if (ws.draw.type === 'pile') { m.sec.type = 'pile'; m.sec.D = ws.draw.D; if (ws.draw.s) m.sec.s = ws.draw.s; } else if (ws.draw.type === 'panel') { m.sec.type = 'panel'; m.sec.h = ws.draw.h; } else if (m.sec.type === 'pile') m.sec.D = ws.draw.w; else m.sec.h = ws.draw.w; } }
   if (d) {
     // anchors: levels by the choice above; angle from the drawing only; force along the anchor axis = WALLAP horizontal
     // component over cos of the worse (steeper) of the two angles, rounded to whole tonnes
@@ -2005,7 +2111,7 @@ function stepAssign() {
 }
 const nAssigned = () => S.drawings.length ? allSecs().filter(o => S.assign[o.key] && S.reports.some(r => r.id === S.assign[o.key])).length : S.reports.length;
 // ---------- step 3: pre-calculation check
-const needsAck = (j, rows) => rows.some(r => r.cnt) || (j.mt && j.mt.cat === 'none');
+const needsAck = (j, rows) => rows.some(r => r.cnt || r.wallX) || (j.mt && j.mt.cat === 'none');
 function stepCheck() {
   const stc = { ok: ['good', '✓ תואם'], y: ['sy', 'החמרה (לטובה)'], o: ['so', 'לבחון מיד'], r: ['sr', 'קריטי'], miss: ['sr', '— חסר'] };
   const out = S.jobs.map((j, ji) => {
@@ -2025,7 +2131,7 @@ function stepCheck() {
       <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><label class="hint" style="white-space:nowrap">עובי תקרה <input type="number" min="0" max="150" step="5" data-slabt="${ji}" value="${Math.round((j.slabT ?? 0.30) * 100)}" style="width:64px"> ס״מ · סמך במרכז התקרה</label><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : j.sec ? `לא זוהו תקרות בחתך ${esc(j.title)} בתכנית. הזינו את מפלסי התקרות לפי החתך, מופרדים בפסיק.` : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.sec && j.rep.m0.props.length ? `<span class="hint" style="width:100%">לעיון בלבד, ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
       ${j.slabs.length ? '' : '<p class="msg crit" style="margin-top:8px">לא הוגדרו תקרות. בלי תקרות המצב הסופי לא יחושב, והתכן יהיה לפי WALLAP בלבד.</p>'}
       ${j.mt && j.mt.cat === 'none' ? `<div class="msg crit" style="margin-top:10px"><b>אין התאמה בין הדוח לחתך.</b> ${esc(j.mt.why.join('; '))}. ייתכן שהועלה דוח של חתך אחר.</div>` : ''}
-      ${needsAck(j, rows) ? `<label class="chk ack ${j.ack ? 'on' : ''}"><input type="checkbox" data-ack="${ji}" ${j.ack ? 'checked' : ''}> <b>ידוע לי שאין התאמה בין דוח ה-WALLAP לחתך ${esc(j.title)}${rows.find(r => r.cnt) ? ' (מספר העוגנים שונה)' : ''}.</b> החישוב ימשיך לפי WALLAP, והשרטוט יסומן ⚠.</label>` : ''}
+      ${needsAck(j, rows) ? `<label class="chk ack ${j.ack ? 'on' : ''}"><input type="checkbox" data-ack="${ji}" ${j.ack ? 'checked' : ''}> <b>ידוע לי שאין התאמה בין דוח ה-WALLAP לחתך ${esc(j.title)}${rows.find(r => r.cnt) ? ' (מספר העוגנים שונה)' : ''}${rows.find(r => r.wallX) ? ' (סוג או מידות הקיר שונים)' : ''}.</b> החישוב ימשיך: הכוחות לפי WALLAP${rows.find(r => r.wallX) ? ', תכן החתך לפי מידות הקיר בתכנית' : ''}, והשרטוט יסומן ⚠.</label>` : ''}
       ${j.sec && j.sec.bars.length ? `<p class="hint" style="margin-top:8px">ברזל שמופיע כבר בתכנית: ${esc(j.sec.bars.join(', '))}</p>` : ''}
     </div>`;
   }).join('');
@@ -2048,7 +2154,7 @@ function stepResults() {
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'scheme';
   return `<div class="jobs">${S.jobs.map((x, i) => `<button type="button" data-job="${i}" aria-pressed="${i === S.cur}">${solveJob(x).crit.length ? '<span style="color:var(--crit)" title="תכן לא תקין">⚠</span> ' : ''}${esc(x.title)} <span class="hint">· ${esc(x.rep.runId)}</span></button>`).join('')}</div>
   <div class="titleblock"><div><div class="tb-l">חתך</div><div class="tb-v big">${esc(j.title)}</div><div class="tb-s">WALLAP ${esc(j.rep.runId)} · ${esc(j.rep.R.meta.program || '')}</div></div>
-    <div><div class="tb-l">קיר</div><div class="tb-v">${pile ? `כלונסאות Ø${Math.round(sc.D * 100)}` : `סלארי ${Math.round(sc.h * 100)}`}</div><div class="tb-s">${pile ? `כל ${sc.s} מ׳` : 'למטר'} · כיסוי ${(sc.cover * 100).toFixed(1)}</div></div>
+    <div><div class="tb-l">קיר</div><div class="tb-v">${pile ? `כלונסאות Ø${Math.round(sc.D * 100)}` : `סלארי ${Math.round(sc.h * 100)}`}</div><div class="tb-s">${pile ? `כל ${sc.s} מ׳` : 'למטר'} · ${m.wallSrc === 'measured' ? '<b style="color:var(--crit)">נמדד בתכנית</b>' : m.wallSrc === 'text' ? 'לפי התכנית' : 'לפי I בדוח'} · כיסוי ${(sc.cover * 100).toFixed(1)}</div></div>
     <div><div class="tb-l">חומרים</div><div class="tb-v">B${sc.fck} · ${sc.fyk === 500 ? 'פ500W' : 'פ400'}</div><div class="tb-s">ת״י 466-1</div></div>
     <div><div class="tb-l">מפלסים</div><div class="tb-v num">${el(m.top)} / ${el(m.exc)}</div><div class="tb-s">ראש / חפירה · תחתית ${el(m.toe)}</div></div>
     <div><div class="tb-l">סדק מותר</div><div class="tb-v num">${sc.wkLim} מ״מ</div><div class="tb-s">${sc.crackOn ? 'נכלל בתכן' : 'לא נכלל'}</div></div></div>
@@ -2143,7 +2249,7 @@ function hookReader() {
       // wall type and inertia beside the wall on the drawings
       const mark = () => {
         const rep = S.reports.find(r => r.name === (w.S && w.S.R && w.S.reports.find(x => x.R === w.S.R)?.name)) || S.reports.at(-1);
-        const R = (w.S && w.S.R && w.S.R.wall) ? w.S.R : rep.R, I = R.wall.I, EI = R.wall.EI || (R.wall.E && I ? R.wall.E * I : null), t = I ? wallType(I) : null, F = (R.meta.units || 't,m').split(',')[0].trim() || 't';
+        const R = (w.S && w.S.R && w.S.R.wall) ? w.S.R : rep.R, I = R.wall.I, EI = R.wall.EI || (R.wall.E && I ? R.wall.E * I : null), t = I ? wallFromI(I, R.meta.runId || '') : null, F = (R.meta.units || 't,m').split(',')[0].trim() || 't';
         // WALLAP moments and shears are unfactored (soil factors there serve only the wall-depth stability check): label the envelope as service
         const fac = /Design Approach|Combination\s*[12]\b|Partial factor set/i.test((S.reports.find(x => x.R.meta.runId === R.meta.runId) || {}).text || '');
         d.querySelectorAll('.panel-head h2').forEach(h => { if (/^Envelope of all stages on the section/.test(h.textContent) && !h.querySelector('.svc')) h.insertAdjacentHTML('beforeend', fac ? ' <span class="svc" style="color:#c62f2f">[FACTORED? check report]</span>' : ' <span class="svc" style="color:#1d4ed8">[SERVICE]</span>'); });
@@ -2152,8 +2258,8 @@ function hookReader() {
         d.querySelectorAll('svg').forEach(svg => { const L = svg.querySelector('line.wall'); if (!L || !svg.querySelector('.side-t:not(.sm)') || svg.querySelector('.wt')) return;
           const x = +L.getAttribute('x1'), y1 = +L.getAttribute('y1'), y2 = +L.getAttribute('y2'), y = y1 + (y2 - y1) * 0.3, NS = 'http://www.w3.org/2000/svg';
           const x1 = x + 70, y0 = y - 70, x2 = x1 + 180, C = '#1d4ed8';
-          const top = t ? (t.startsWith('קיר סלארי') ? ['סלארי', `רוחב ${t.match(/\d+/)[0]} ס״מ`] : ['כלונס', t.replace('כלונס ', '')]) : [];
-          const lines = [...top.map((v, i) => `<text class="wt-lab" x="${x2}" y="${y0 - 8 - (top.length - 1 - i) * 18}" text-anchor="end">${v}</text>`),
+          const top = t ? (t.type === 'panel' ? [`${t.approx ? '≈ ' : ''}קיר סלארי ${Math.round(t.h * 100)} ס״מ`, '\u2067לפי \u2066I = b·h³/12, b = 1 m\u2069\u2069'] : [`${t.approx ? '≈ ' : ''}כלונסאות Ø${Math.round(t.D * 100)} @${Math.round(t.s * 100)}`, `\u2067לפי \u2066I = πD⁴/64/s\u2069${t.alts && t.alts.length ? ' · או ' + t.alts.slice(0, 2).map(a => `\u2066Ø${Math.round(a.D * 100)}@${Math.round(a.s * 100)}\u2069`).join(', ') : ''}\u2069`]) : [];
+          const lines = [...top.map((v, i) => `<text class="wt-lab" x="${x2}" y="${y0 - 8 - (top.length - 1 - i) * 18}" text-anchor="end"${i ? ' style="font-size:12px;font-weight:500"' : ''}>${v}</text>`),
             `<text class="wt-i" x="${x2}" y="${y0 + 18}" text-anchor="end">I = ${I ? Math.round(I * 1e8).toLocaleString('en-US') : '–'} cm⁴/m</text>`,
             `<text class="wt-i" x="${x2}" y="${y0 + 36}" text-anchor="end">EI = ${EI ? Math.round(EI).toLocaleString('en-US') : '–'} ${F}·m²/m</text>`];
           const g = d.createElementNS(NS, 'g'); g.setAttribute('class', 'wt');
@@ -2486,7 +2592,7 @@ function calcReport(j) {
     ['E<sub>cm</sub>', `22000·((fck+8)/10)^0.3`, `${n(Ecm, 0)} MPa`],
     ['פלדה', '', `${sc.fyk === 500 ? 'פ500W' : 'פ400'} · f<sub>yk</sub> = ${sc.fyk} MPa · E<sub>s</sub> = 200000 MPa`],
     ['f<sub>yd</sub>', `fyk/γs = ${sc.fyk}/${sc.gs}`, `${n(f.fyd, 1)} MPa`],
-    ['חתך', '', wall + (pile ? '' : ` · b = 1000 mm`)],
+    ['חתך', '', wall + (pile ? '' : ` · b = 1000 mm`) + ` · ${m.wallSrc === 'measured' ? '<b class="bad">נמדד בתכנית לפי קנה המידה</b>' : m.wallSrc === 'text' ? 'לפי התכנית' : 'לפי I בדוח WALLAP'}`],
     ['כיסוי c', '', `${n(sc.cover * 1000, 0)} mm · חישוק Ø${sc.stir} · מוט לחישוב d: Ø${sc.bar}`],
     pile ? ['d שקול', `D/2 + 2·rs/π, rs = D/2 − c − Øst − Ø/2 = ${n(g.rs, 0)}`, `${n(g.d, 0)} mm`] : ['d', `h − c − Øst − Ø/2 = ${n(g.h, 0)} − ${n(sc.cover * 1000, 0)} − ${sc.stir} − ${sc.bar / 2}`, `${n(g.d, 0)} mm`],
     ['A<sub>c</sub>', pile ? 'π·D²/4' : 'b·h', `${n(g.Ac / 1e6, 3)} m²`],
