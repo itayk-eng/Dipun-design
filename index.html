@@ -61,7 +61,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 09:57 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 12:16 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -75,12 +75,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-21 09:57 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 12:16 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-21 09:57';
+window.BUILD = '2026-12-21 12:16';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -1074,15 +1074,16 @@ function layout(m, rows, g) {
     const capC = c => c.n * abar(c.d) + (c.n2 ? c.n2 * abar(c.d2) * r2f(c.d, c.d2) : 0);
     let best = null;
     for (let k = Math.max(1, Math.ceil((Htot - 1e-6) / Lmx)); k <= 12 && !best; k++) {
-      for (let n = nMin; n <= nMax; n++) {
+      const FC = (m.barForce || {}).cage || {};
+      for (let n = FC.n || nMin; n <= (FC.n || nMax); n++) {
         // diameters chosen cage by cage, then the laps follow the larger diameter at each joint; two passes settle it
         let ds = Array(k).fill(25), pl = null, ok = true;
         for (let it = 0; it < 3; it++) { const laps = ds.slice(1).map((d, i) => lapOf(Math.max(d, ds[i]))); pl = lay(laps); if (!pl) { ok = false; break; }
-          ds = pl.list.map(c => DIAS.find(d => n * abar(d) >= needIn(c.bot, c.top) - 1e-6) || 0); if (ds.includes(0)) { ok = false; break; } }
+          ds = pl.list.map((c, i) => (FC.d || {})[i] || DIAS.find(d => n * abar(d) >= needIn(c.bot, c.top) - 1e-6) || 0); if (ds.includes(0)) { ok = false; break; } }
         if (!ok || !pl) continue;
         const laps = ds.slice(1).map((d, i) => lapOf(Math.max(d, ds[i]))); pl = lay(laps); if (!pl) continue;
         const cs = pl.list.map((c, i) => ({ ...c, d: ds[i], n, lapBelow: i ? +(pl.list[i - 1].top - c.bot).toFixed(2) : 0 }));
-        if (cs.some(c => n * abar(c.d) < needIn(c.bot, c.top) - 1e-6)) continue;
+        if (!FC.n && !FC.d && cs.some(c => n * abar(c.d) < needIn(c.bot, c.top) - 1e-6)) continue;
         const wt = cs.reduce((a, c) => a + capC(c) * c.L, 0), score = wt * (1 + 0.04 * (new Set(ds).size - 1)) * (1 + 0.15 * pl.h);
         if (!best || score < best.score) best = { score, cs, h: pl.h };
       }
@@ -1117,9 +1118,11 @@ function layout(m, rows, g) {
   // Panel rules: main Ø@20 → extra bars of layer 1 also @20, set between the main bars (→ @10); main Ø@15 → no room in that row,
   // anything more goes to a second layer "ש.2" at @10/15/20.
   function planFace(f, req, spMain) {
-    const warn = [], peak = Math.max(...req.map(x => x.v));
+    const warn = [], peak = Math.max(...req.map(x => x.v)), fo = !pile && (m.barForce || {})[f];
     let best = null;
-    for (const d of DIAS.filter(d => d >= sc.bar)) {
+    // the engineer fixed this face's main bars (re-run with the changes): they stay, everything else is laid out around them
+    if (fo) { spMain = fo.sp; best = { d: fo.d, n: 1, cb: capS(fo.d, fo.sp), forced: true }; }
+    if (!best) for (const d of DIAS.filter(d => d >= sc.bar)) {
       if (pile) {
         const arc = g.rs * 100 * Math.PI / 180, nMax = Math.floor(arc / (2.5 * d)) + 1;
         const n = Math.max(3, Math.ceil(minFace / abar(d) - 1e-9)), nPeak = Math.ceil(peak / abar(d) - 1e-9);
@@ -1171,7 +1174,7 @@ function layout(m, rows, g) {
   const faces = {}, warn = [];
   // both faces on one main spacing, so the cage reads the same from either side
   const reqOf = f => rows.map(r => ({ y: r.y, v: Math.max(f === 'out' ? r.reqOut : r.reqIn, 0) }));
-  const opts = pile ? [null] : sc.spMain === 'auto' || sc.spMain == null ? [0.20, 0.15] : [+sc.spMain];
+  const FO = m.barForce || {}, opts = pile ? [null] : FO.out || FO.in ? [(FO.out || FO.in).sp] : sc.spMain === 'auto' || sc.spMain == null ? [0.20, 0.15] : [+sc.spMain];
   const plans = opts.map(sp => ({ out: planFace('out', reqOf('out'), sp), in: planFace('in', reqOf('in'), sp) }));
   const P = plans.reduce((a, b) => b.out.score + b.in.score < a.out.score + a.in.score ? b : a);
   for (const f of ['out', 'in']) { faces[f] = P[f]; warn.push(...P[f].warn); }
@@ -1913,7 +1916,7 @@ function buildJobModel(j) {
   m.runId = j.title;
   return m;
 }
-const solveJob = j => { if (!j.m) j.m = buildJobModel(j); j.m.barEdits = j.barEdits || null; if (!j.sol) j.sol = solve(j.m); return j.sol; };
+const solveJob = j => { if (!j.m) j.m = buildJobModel(j); j.m.barEdits = j.barEdits || null; j.m.barForce = j.barForce || null; if (!j.sol) j.sol = solve(j.m); return j.sol; };
 const resetJob = j => { j.m = null; j.sol = null; };
 
 // ---------- drawing helpers (office orientation: excavation on the left, retained soil on the right)
@@ -2508,6 +2511,20 @@ function asDiag(m, fr, sol, W = 190) {
     const pr = series(rows, pv).map(p => ({ y: p.y, v: sg * p.v })), rr = series(rows, rq).map(p => ({ y: p.y, v: sg * p.v }));
     s += `<path d="${path(pr, X, fr)}L${x0} ${fr.Y(pr.at(-1).y)}L${x0} ${fr.Y(pr[0].y)}Z" fill="${c}" opacity=".15"/><path d="${path(pr, X, fr)}" fill="none" stroke="${c}" stroke-width="1.5"/><path d="${path(rr, X, fr)}" fill="none" stroke="var(--envl)" stroke-width="1.6"/>`;
   }
+  // the peaks of the required steel, each as required / provided at that level (cm²)
+  for (const [rq, pv, sg, c] of [['reqIn', 'provIn', -1, 'var(--bin)'], ['reqOut', 'provOut', 1, 'var(--bout)']]) {
+    if (sol.L.cage && sg < 0) continue;
+    const top = Math.max(...rows.map(r => r[rq]).filter(isFinite)), pk = [];
+    rows.forEach((r, i) => { const v = r[rq]; if (!(v > 0.25 * top)) return;
+      if (rows.some(q => Math.abs(q.y - r.y) <= 0.3 + 1e-9 && q !== r && (q[rq] > v + 1e-9 || (q[rq] === v && rows.indexOf(q) < i)))) return;
+      if (pk.some(p => Math.abs(p.y - r.y) < 0.5)) return; pk.push(r); });
+    pk.sort((a, b) => b[rq] - a[rq]); const used = [];
+    for (const r of pk) { const yy = fr.Y(r.y); if (used.some(u => Math.abs(u - yy) < 22)) continue; used.push(yy);
+      const xx = sg > 0 ? Math.max(X(r[rq]), x0 + 34) : Math.min(X(-r[rq]), x0 - 34); s += `<circle cx="${X(sg * r[rq])}" cy="${yy}" r="2.4" fill="var(--envl)"/>` +
+        `<text x="${sg > 0 ? Math.min(W - 2, xx + 3) : Math.max(2, xx - 3)}" y="${yy - 3}" text-anchor="${sg > 0 ? 'end' : 'start'}" font-size="10" font-family="var(--fm)" fill="var(--envl)" paint-order="stroke" stroke="var(--surface)" stroke-width="3">${(r[rq] / 100).toFixed(1)}</text>` +
+        `<text x="${sg > 0 ? Math.min(W - 2, xx + 3) : Math.max(2, xx - 3)}" y="${yy + 9}" text-anchor="${sg > 0 ? 'end' : 'start'}" font-size="10" font-family="var(--fm)" fill="${c}" paint-order="stroke" stroke="var(--surface)" stroke-width="3">${(r[pv] / 100).toFixed(1)}</text>`; }
+  }
+  s += lbl(x0, 12, 'נדרש / מסופק', 'var(--muted)', 'middle');
   s += `<line x1="${x0}" x2="${x0}" y1="${fr.Y(m.top)}" y2="${fr.Y(m.toe)}" stroke="var(--wall)" stroke-width="1.5"/>` + lbl(6, PH - 6, 'ב.פ', 'var(--bin)', 'start') + lbl(W - 4, PH - 6, 'ב.ח', 'var(--bout)', 'end');
   return fig('ברזל נדרש מול מסופק', sol.L.cage ? 'סמ״ר בכלוב (סימטרי)' : 'סמ״ר/מ׳ לפן', W, s);
 }
@@ -2516,12 +2533,18 @@ function tabLayout(j) {
   const m = j.m, sol = j.sol, fr = frame(m);
   const cv = ['out', 'in'].map(f => Math.min(...sol.L.cover[f].filter(x => x.need > 1).map(x => x.have / x.need), 9)), okc = Math.min(...cv) >= 0.999;
   const covNote = `<div class="msg ${okc ? 'ok' : 'crit'}" style="margin-bottom:10px"><b>${okc ? '✓' : '⚠'} כיסוי המעטפת לפי התקן:</b> מעטפת מחמירה של כל המקרים ו-WALLAP×${m.gWallap}, בלי רדיסטריבוציה ובלי שיטוח שפיצים, מוסטת ב-a<sub>l</sub> = d = ${Math.round(sol.L.al * 100)} ס״מ. מוט תוספת נספר רק במרחק L<sub>b</sub> = ${m.sec.lbF}Ø מקצהו; חפייה 2L<sub>b</sub>. יחס מסופק/נדרש מזערי: ב.ח ${cv[0] >= 9 ? '–' : cv[0].toFixed(2)} · ב.פ ${cv[1] >= 9 ? '–' : cv[1].toFixed(2)}.</div>`;
-  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו · לחיצה על מוט פותחת אותו לעריכה</span><span style="display:flex;gap:6px"><button type="button" class="primary" data-goedit>✎ ערוך ברזל</button><button type="button" data-bereset ${(sol.L.edited || []).length ? '' : 'disabled'} title="חזרה לפריסה המומלצת">↺ אפס שינויים${(sol.L.edited || []).length ? ` (${sol.L.edited.length})` : ''}</button></span></div>
-  <div class="row">${section(m, fr, sol, secW(sol))}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 190)}</div></div>
+  return `${exportBar(j)}${covNote}<div class="panel"><div class="phead"><h2>מעטפות ופריסת ברזל</h2><span class="hint">ב.ח כחול · ב.פ סגול · ש.2 מקווקו · לחיצה על מוט פותחת אותו לעריכה</span><span style="display:flex;gap:6px"><button type="button" class="primary" data-goedit>✎ ערוך ברזל</button><button type="button" data-berun ${(sol.L.edited || []).length ? '' : 'disabled'} title="הברזל הראשי שבחרת נשאר, כל השאר מחושב מחדש סביבו">↻ הרצה מחודשת עם השינויים</button><button type="button" data-bereset ${(sol.L.edited || []).length || j.barForce ? '' : 'disabled'} title="חזרה לפריסה המומלצת">↺ אפס שינויים${(sol.L.edited || []).length ? ` (${sol.L.edited.length})` : ''}</button></span></div>${forceNote(j)}
+  <div class="row">${section(m, fr, sol, secW(sol))}${diag(m, fr, sol, 'M', 220)}${diag(m, fr, sol, 'V', 190)}${asDiag(m, fr, sol, 230)}</div></div>
   ${barEditor(j)}${tabList(j)}`;
 }
 // manual changes to the optimum layout: diameter, spacing / count and the ends of every bar, re-checked at once
 document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-edopen]')) { const j = curJob(); if (j) j.editOpen = e.target.open; } }, true);
+// main bars fixed by the engineer for a re-run: say so, with a way back to the automatic choice
+function forceNote(j) {
+  const F = j.barForce; if (!F) return '';
+  const parts = [F.out && `ב.ח Ø${F.out.d}@${cmS(F.out.sp)}`, F.in && `ב.פ Ø${F.in.d}@${cmS(F.in.sp)}`, F.cage && F.cage.n && `${F.cage.n} מוטות בכל כלוב`, F.cage && F.cage.d && Object.keys(F.cage.d).length && Object.entries(F.cage.d).map(([i, d]) => `כלוב ${+i + 1} Ø${d}`).join(', ')].filter(Boolean);
+  return `<div class="msg" style="margin:8px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>🔒 <b>ברזל ראשי קבוע לפי המהנדס:</b> ${parts.join(' · ')}. האורכים, החפיות והתוספות חושבו מחדש סביבו.</span><button type="button" data-beunforce>שחרר לבחירה אוטומטית</button></div>`;
+}
 function barEdit(t) {
   const j = curJob(), [f, b, fld] = t.dataset.be.split(':'), v = +t.value; if (!isFinite(v)) return;
   const sol = j.sol, E = j.barEdits = j.barEdits || {};
@@ -2563,7 +2586,7 @@ function barEditor(j) {
     F.adds.forEach((a, i) => rows += `<tr data-row="${f}:a${i}" class="${a.edited ? 'edited' : ''}"><td>${a.layer === 2 ? 'ש.2 ' : ''}${fn} תוספת ${i + 1}</td><td>${dSel(`${f}:a${i}`, a.d)}</td><td>${sSel(`${f}:a${i}`, pile ? a.n : a.sp)}</td><td>${num(`${f}:a${i}`, 'bot', a.bot)}</td><td>${num(`${f}:a${i}`, 'top', a.top)}</td><td>${lenIn(`${f}:a${i}`, a.L)}</td></tr>`); }
   return `<details class="panel" id="bared" ${j.editOpen !== false ? 'open' : ''} data-edopen><summary style="cursor:pointer"><b>✎ ערוך ברזל ידנית</b> <span class="hint">· קוטר, פסיעה ואורכים. כל שינוי נבדק מיד מול הנדרש${nEd ? ` · <b style="color:var(--accent)">${nEd} שינויים ידניים</b>` : ''}</span></summary>
     <div class="tscroll" style="margin-top:10px"><table class="bed"><thead><tr><th>מוט</th><th>קוטר</th><th>${pile ? 'מס׳ מוטות' : 'פסיעה'}</th><th>ממפלס</th><th>עד מפלס</th><th>L (ס״מ)</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="footer" style="justify-content:flex-start"><button type="button" data-bereset ${nEd ? '' : 'disabled'}>↺ אפס שינויים (חזרה לפריסה המומלצת)</button><span class="hint">שינוי אורך מזיז את ראש המוט; שינוי מפלס משנה את האורך.</span></div></details>`;
+    <div class="footer" style="justify-content:flex-start"><button type="button" class="primary" data-berun ${nEd ? '' : 'disabled'}>↻ הרצה מחודשת עם השינויים</button><button type="button" data-bereset ${nEd || j.barForce ? '' : 'disabled'}>↺ אפס שינויים (חזרה לפריסה המומלצת)</button><span class="hint">שינוי אורך מזיז את ראש המוט; שינוי מפלס משנה את האורך.</span></div></details>`;
 }
 function tabList(j) {
   const m = j.m, sol = j.sol, pile = m.sec.type === 'pile';
@@ -2853,7 +2876,7 @@ const curJob = () => S.jobs[S.cur];
 function keepOver(j, k, v) { j.over = j.over || { top: {}, sec: {} }; if (k.startsWith('sec.')) j.over.sec[k.slice(4)] = v; else if (k.includes('.')) { const [a, b] = k.split('.'); j.over.top[a] = { ...(j.over.top[a] || {}), [b]: v }; } else j.over.top[k] = v; }
 const app = $('#app');
 app.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-report],[data-restart],[data-sw],[data-bereset],[data-goedit],[data-bar]'); if (!t) return;
+  const t = ev.target.closest('[data-go],[data-pick],[data-run],[data-job],[data-tab],[data-copy],[data-slab],[data-base],[data-rmr],[data-rmd],[data-scale],[data-export],[data-report],[data-restart],[data-sw],[data-bereset],[data-berun],[data-beunforce],[data-goedit],[data-bar]'); if (!t) return;
   if (t.dataset.scale) { curJob().scale = +t.dataset.scale; render(); return; }
   if ('export' in t.dataset) { const j = curJob(); exportSheet(j, j.scale || defScale(j.m)); return; }
   if (t.dataset.rmr) { const id = t.dataset.rmr; S.seen?.delete(S.reports.find(r => r.id === id)?.key); S.reports = S.reports.filter(r => r.id !== id); for (const k in S.assign) if (S.assign[k] === id) S.assign[k] = null; S.jobs = S.jobs.filter(j => j.rep.id !== id); S.cur = 0; render(); return; }
@@ -2861,7 +2884,16 @@ app.addEventListener('click', ev => {
   if (t.dataset.sw) { const [k, id] = t.dataset.sw.split(':'); switchType(k, id); return; }
   if ('goedit' in t.dataset || t.dataset.bar) { const d = document.getElementById('bared'); if (!d) return; d.open = true; const r = t.dataset.bar && d.querySelector(`[data-row="${t.dataset.bar}"]`);
     (r || d).scrollIntoView({ behavior: 'smooth', block: 'center' }); if (r) { r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1400); r.querySelector('input,select')?.focus({ preventScroll: true }); } return; }
-  if ('bereset' in t.dataset) { const j = curJob(); j.barEdits = null; j.editOpen = true; resetJob(j); render(); showMsg('השינויים הידניים אופסו: חזרה לפריסה המומלצת.', 'ok'); return; }
+  if ('berun' in t.dataset) { const j = curJob(), F = j.sol.L.faces, E = j.barEdits || {}, fo = {};
+    // keep the main bars the engineer chose (diameter and spacing, or cage count/diameters); lengths, laps and every
+    // addition are laid out again by the program around them
+    if (j.sol.L.cage) { if (E.cage) fo.cage = { n: E.cage.n || null, d: { ...(E.cage.d || {}) } }; }
+    else for (const f of ['out', 'in']) if (E[f] && E[f].main) fo[f] = { d: E[f].main.d || F[f].d, sp: E[f].main.sp || F[f].sp };
+    if (!Object.keys(fo).length) { showMsg('לא שונה קוטר או פסיעה של הברזל הראשי (או מספר מוטות בכלוב), אין מה לקבע בהרצה מחודשת.', 'warn'); return; }
+    j.barForce = { ...(j.barForce || {}), ...fo }; j.barEdits = null; j.editOpen = true; resetJob(j); render();
+    showMsg('הרצה מחודשת: הברזל הראשי שנבחר נשאר קבוע, והאורכים, החפיות והתוספות חושבו מחדש סביבו.', j.sol.crit.length ? 'crit' : 'ok'); return; }
+  if ('beunforce' in t.dataset) { const j = curJob(); j.barForce = null; resetJob(j); render(); showMsg('הברזל הראשי שוחרר: חזרה לבחירה האוטומטית.', 'ok'); return; }
+  if ('bereset' in t.dataset) { const j = curJob(); j.barEdits = null; j.barForce = null; j.editOpen = true; resetJob(j); render(); showMsg('השינויים הידניים אופסו: חזרה לפריסה המומלצת.', 'ok'); return; }
   if ('restart' in t.dataset) { S.drawings = []; S.reports = []; S.assign = {}; S.jobs = []; S.seen = new Set(); S.srcs = {}; S.demo = false; S.cur = 0; showMsg(''); go(1); return; }
   if (t.dataset.go) { go(+t.dataset.go); return; }
   if (t.dataset.pick) { const [ji, key, v] = t.dataset.pick.split(':'); const j = S.jobs[+ji]; j.pick[key] = v;
