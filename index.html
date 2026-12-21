@@ -60,7 +60,7 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
     <div><h1>Dipun Design</h1><small>תכן קירות דיפון · מצב סופי וזיון</small></div></div>
   <div class="side-l">תהליך עבודה</div>
   <nav class="steps" id="steps" aria-label="שלבים"></nav>
-  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-20 14:27 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
+  <div class="side-foot"><span class="dot"></span>עיבוד מקומי בדפדפן<br><b id="ver">גרסה 2026-12-21 08:22 UTC</b><br><span class="hint">ת״י 466-1 / EC2</span></div>
 </aside>
 <main class="wrap">
 <header class="topbar">
@@ -74,12 +74,12 @@ input,select{font:500 15px var(--fm);color:var(--ink);background:var(--surface);
 </header>
 <div id="msg"></div>
 <section id="app"></section>
-<p class="hint foot">Version 2026-12-20 14:27 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
+<p class="hint foot">Version 2026-12-21 08:22 UTC · כל הקבצים נקראים בדפדפן ולא נשלחים לשום מקום. נוסחאות התכן (ת״י 466-1 / EC2) זמניות עד חיבור הגיליונות המשרדיים.</p>
 </main>
 </div>
 <script>
 // a newer build on the server replaces a cached old page by itself: GitHub Pages lets browsers keep the page ~10 minutes
-window.BUILD = '2026-12-20 14:27';
+window.BUILD = '2026-12-21 08:22';
 (async () => { try { if (location.protocol === 'file:' || BUILD.startsWith('__')) return;
   const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).v;
   if (v && v !== BUILD) { const u = new URL(location.href); if (u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); } } } catch (e) {} })();
@@ -667,7 +667,7 @@ function buildModel(R, name) {
     wallapOn: true, gWallap: 1.4,
     qOn: true, qFromOffice: !(q > 0), gE: 1.4, gQ: 1.4, gW: 1.25,   // office: earth and temporary 1.4, water 1.25 (ultimate); service = 1.0
     sec: { type: pileName ? 'pile' : 'panel', D, s, h, cover: 0.075, fck: 30, fyk: 500, bar: 16, stir: 10,
-      gc: 1.5, gs: 1.15, acc: 0.85, rhoPile: 0.005, rhoPanel: 0.0025, sigN: 2 * GW * 10, Nextra: 0,
+      gc: 1.5, gs: 1.15, acc: 0.85, rhoPile: 0.005, pileSpMin: 0.15, rhoPanel: 0.0025, sigN: 2 * GW * 10, Nextra: 0,
       sp: 0.20, lbF: 60, Lmin: 5, Lmax: 16, noSteel: 0.5, starter: 0.5, ancClear: 0.5,
       stTop: 2.0, stTopSp: 0.10, sMax: 0.20, rhoW: 0.001, pileStMin: 8, pileStSp: 0.15, spMain: 'auto', legs: 4, wkLim: 0.3, crackOn: true, dMax1: 25,
       stMin: 8, stDmax: 10, pileTie: 'spiral', fluid: 'bentonite', ancMax: 60, bondPoor: true, act: 1.0 },
@@ -808,8 +808,8 @@ function asForM0(M, sec) {
   if (M < 1e-6) return { As: 0, ok: true };
   if (sec.type === 'pile') {
     let lo = 0, hi = 0.08 * g.Ac;
-    if (mrdCircle(hi, g, f, true) < M) return { As: hi, ok: false };
-    for (let k = 0; k < 26; k++) { const a = (lo + hi) / 2; if (mrdCircle(a, g, f, true) >= M) hi = a; else lo = a; }
+    if (mrdCircle(hi, g, f, false) < M) return { As: hi, ok: false };
+    for (let k = 0; k < 26; k++) { const a = (lo + hi) / 2; if (mrdCircle(a, g, f, false) >= M) hi = a; else lo = a; }
     return { As: hi, ok: true };
   }
   const mu = M * 1e6 / (g.b * g.d * g.d * f.fcd);
@@ -846,6 +846,32 @@ function crack(sec, M, As) {
   const de = Math.max((sig - 0.4 * fctm / rpe * (1 + ae * rpe)) / Es, 0.6 * sig / Es);
   const sr = 3.4 * k.c + 0.425 * 0.8 * 0.5 * k.Ø / rpe;
   return { ...out, cracked: true, x, z, sig, hce, rpe, de, sr, wk: sr * de };
+}
+// pile with a uniform cage: cracked elastic circular section. Concrete in compression only, bars (smeared over 24
+// positions on the cage ring) transformed by αe. σs in the extreme tension bar; ρp,eff from the bars inside hc,eff.
+function crackRing(sec, M, As) {
+  const D = sec.D * 1000, R = D / 2, c = sec.cover * 1000 + sec.stir, Ø = sec.bar, rs = R - c - Ø / 2, Es = 200000, Ecm = 22000 * ((sec.fck + 8) / 10) ** 0.3, ae = Es / Ecm, fctm = 0.3 * sec.fck ** (2 / 3);
+  const Mcr = fctm * Math.PI * D ** 3 / 32 / 1e6;
+  const out = { M, As, wk: 0, sig: 0, sr: 0, de: 0, x: 0, cracked: false, Mcr, D, h: D, c, Ø, rs, ae, fctm, ring: true, b: D, d: R + rs };
+  M = Math.abs(M); if (M < 1e-6 || M <= Mcr) return out;
+  if (!(As > 0)) return { ...out, wk: Infinity, cracked: true };
+  const nb = 24, Ai = As / nb, ys = Array.from({ length: nb }, (_, i) => R - rs * Math.cos(2 * Math.PI * (i + 0.5) / nb));   // depth from the compressed edge
+  // circular segment of depth a: area and first/second moments about the compressed edge (numeric strips)
+  const seg = a => { let A = 0, S = 0, I = 0; const n = 200, dy = a / n; for (let k = 0; k < n; k++) { const y = (k + 0.5) * dy, w = 2 * Math.sqrt(Math.max(0, R * R - (R - y) ** 2)); A += w * dy; S += w * dy * y; I += w * dy * y * y; } return { A, S, I }; };
+  const fm = x => { const g = seg(x); let f = g.A * x - g.S; for (const y of ys) f += ae * Ai * (x - y); return f; };   // first moment about the NA
+  let lo = 1, hi = D; for (let k = 0; k < 50; k++) { const x = (lo + hi) / 2; if (fm(x) > 0) hi = x; else lo = x; }
+  const x = (lo + hi) / 2, g = seg(x), Ic = g.I - 2 * x * g.S + x * x * g.A + ys.reduce((a, y) => a + ae * Ai * (y - x) ** 2, 0);
+  const dExt = R + rs, sig = ae * M * 1e6 * (dExt - x) / Ic;
+  const hce = Math.min(2.5 * (D - dExt), (D - x) / 3), segT = seg(hce).A, AsEff = ys.filter(y => y >= D - hce - 1e-9).length * Ai, rpe = Math.max(AsEff, Ai) / segT;
+  const de = Math.max((sig - 0.4 * fctm / rpe * (1 + ae * rpe)) / Es, 0.6 * sig / Es), sr = 3.4 * c + 0.425 * 0.8 * 0.5 * Ø / rpe;
+  return { ...out, cracked: true, x, Ic, z: dExt - x, sig, hce, rpe, de, sr, wk: sr * de, AsEff };
+}
+function asForCrackRing(M, sec) {
+  M = Math.abs(M); if (M < 1e-6) return 0; const Ac = Math.PI * (sec.D * 1000) ** 2 / 4;
+  if (crackRing(sec, M, 1e-9).wk === 0) return 0;
+  let lo = 0, hi = 0.08 * Ac; if (crackRing(sec, M, hi).wk > sec.wkLim) return hi;
+  for (let i = 0; i < 30; i++) { const a = (lo + hi) / 2; if (crackRing(sec, M, a).wk <= sec.wkLim) hi = a; else lo = a; }
+  return hi;
 }
 function asForCrack(M, sec) {
   M = Math.abs(M); if (M < 1e-6) return 0;
@@ -908,13 +934,15 @@ function solve(m) {
     r.N = Nat(y);
     r.AsN = r.N * per * 1000 / sc.sigN;
     // required steel on each face (panel: mm2/m; pile: mm2 per pile on that side, bars concentrated on the side)
-    const ao = asForM(r.Mpos * per, sc), ai = asForM(-r.Mneg * per, sc);
+    // pile: one uniform cage round the pile, total As for the larger moment of either sign
+    const ao = asForM((pile ? Math.max(r.Mpos, -r.Mneg) : r.Mpos) * per, sc), ai = pile ? ao : asForM(-r.Mneg * per, sc);
     r.okM = ao.ok && ai.ok;
-    r.ulsOut = ao.As + r.AsN / 2; r.ulsIn = ai.As + r.AsN / 2;
+    r.ulsOut = ao.As + (pile ? r.AsN : r.AsN / 2); r.ulsIn = ai.As + (pile ? r.AsN : r.AsN / 2);
     // service moments (MSER): final state with load factors 1.0, and WALLAP as reported
     const sv = [...cases.map(cs => interp(cs.svPts, y, 'M')), ...(expo === 'ser' ? [wm1, wm2] : [])].filter(v => v != null);
     r.MsPos = Math.max(0, ...sv); r.MsNeg = Math.min(0, ...sv);
-    r.crOut = sc.crackOn ? asForCrack(r.MsPos * per, sc) : 0; r.crIn = sc.crackOn ? asForCrack(-r.MsNeg * per, sc) : 0;
+    r.crOut = sc.crackOn && !pile ? asForCrack(r.MsPos * per, sc) : 0; r.crIn = sc.crackOn && !pile ? asForCrack(-r.MsNeg * per, sc) : 0;
+    if (pile) r.crOut = r.crIn = sc.crackOn ? asForCrackRing(Math.max(r.MsPos, -r.MsNeg) * per, sc) : 0;
     r.reqOut = Math.max(r.ulsOut, r.crOut); r.reqIn = Math.max(r.ulsIn, r.crIn);
     r.VEd = r.Vabs * per;
     return r;
@@ -923,9 +951,10 @@ function solve(m) {
   // shear capacity with the steel actually laid out
   rows.forEach(r => {
     r.provOut = L.prov('out', r.y); r.provIn = L.prov('in', r.y);
-    r.VRdc = vrdc(sc, Math.min(r.provOut, r.provIn) * (pile ? 2 : 1));
+    r.VRdc = vrdc(sc, pile ? r.provOut : Math.min(r.provOut, r.provIn));
     r.aswReq = r.VEd > r.VRdc ? aswFor(r.VEd, sc) : 0;
-    r.ckOut = crack(sc, r.MsPos * per, r.provOut); r.ckIn = crack(sc, -r.MsNeg * per, r.provIn);
+    if (pile) { r.ckOut = crackRing(sc, r.MsPos * per, r.provOut); r.ckIn = crackRing(sc, -r.MsNeg * per, r.provIn); }
+    else { r.ckOut = crack(sc, r.MsPos * per, r.provOut); r.ckIn = crack(sc, -r.MsNeg * per, r.provIn); }
   });
   const stir = stirrups(m, rows, g, L);
   rows.forEach(r => { r.spSt = stir.at(r.y); });
@@ -943,7 +972,7 @@ function solve(m) {
   gov.wk = argmax(rows, r => Math.max(r.ckOut.wk, r.ckIn.wk));
   if (sc.crackOn && Math.max(gov.wk.ckOut.wk, gov.wk.ckIn.wk) > sc.wkLim + 1e-6) warn.push('רוחב הסדק עולה על המותר באחד המפלסים.');
   // design not valid: the messages an engineer must act on (not layout hints)
-  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב|^מכניזם/.test(w));
+  const crit = warn.filter(w => /לא מספיק|אינן מספיקות|אינו מספיק|רוחב הסדק|אינו יציב|לא חושב|^מכניזם|יותר מהמרבי|אינו מספיק לכיסוי/.test(w));
   return { m, cases, rows, L, stir, gov, per, g, warn, crit, expo, finalMode, ancSup };
 }
 function argmax(a, f) { let b = a[0]; for (const x of a) if (f(x) > f(b)) b = x; return b; }
@@ -996,6 +1025,74 @@ function layout(m, rows, g) {
   };
   const regsOver = (req, th) => { const out = []; req.forEach(x => { if (x.v <= th + 1e-6) return; const lr = out[out.length - 1]; if (lr && lr.bot - x.y < 0.051) { lr.bot = x.y; lr.peak = Math.max(lr.peak, x.v); } else out.push({ top: x.y, bot: x.y, peak: x.v }); }); return out; };
   const shift = g.d / 1000;
+  if (pile) return cageLayout();
+  // ---- piles: the steel comes in cages. Each cage is a uniform ring of n equal bars (same n in every cage, the diameter
+  // may change from cage to cage), cages of equal length lapped 2Lb, laps clear of anchor heads. Most bars that fit one
+  // ring: n ≤ 2π(R − c)/s_min. Only when one ring of Ø32 is not enough, a second (inner) ring is added.
+  function cageLayout() {
+    const warn = [], E = (m.barEdits || {}).cage || {}, edited = [];
+    const Rc = sc.D / 2 - sc.cover, sMin = sc.pileSpMin || 0.15, nMax = Math.max(6, Math.floor(2 * Math.PI * Rc / sMin + 1e-9)), nMin = 6;
+    const req = rows.map(r => ({ y: r.y, v: Math.max(r.reqOut, r.reqIn, 0) }));
+    const minTot = sc.rhoPile * g.Ac;
+    const needIn = (b, t) => { let v = minTot; for (const x of req) if (x.y >= b - shift - 1e-9 && x.y <= t + shift + 1e-9 && x.y >= yb0 - 1e-9) v = Math.max(v, x.v); return v; };
+    const Htot = yt0 - yb0;
+    // positions for k cages and their laps (lap i between cage i-1 and i), equal lengths rounded up to 0.5 m
+    // all cages one length; what the rounding leaves over goes into the laps (never shorter than 2Lb). off moves the joints.
+    const place = (laps, off) => { const k = laps.length + 1, Lc = Math.ceil(((Htot + laps.reduce((a, b) => a + b, 0)) / k) / 0.5 - 1e-9) * 0.5;
+      const ex = k > 1 ? (k * Lc - Htot - laps.reduce((a, b) => a + b, 0)) / (k - 1) : 0, lp = laps.map(v => +(v + ex).toFixed(2));
+      const list = []; let y = yb0;
+      for (let i = 0; i < k; i++) { const bot = i ? +(y - lp[i - 1]).toFixed(2) : yb0; let top = +(bot + (i === 0 ? Lc + off : Lc)).toFixed(2); if (i === k - 1 || top > yt0) top = yt0; list.push({ bot, top, L: +(top - bot).toFixed(2) }); y = top; }
+      list.laps = lp; return list; };
+    const hitsOf = list => list.slice(1).filter((c, i) => hitsAnchor(c.bot, list[i].top)).length;
+    const lay = laps => { let best = null;
+      for (const off of [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2, -2.5, 2.5, -3, 3]) { const list = place(laps, off);
+        if (list.some(c => c.L > Lmx + 1e-6) || list.at(-1).L < Math.max(Lmn, (laps.at(-1) || 0) + 1) - 1e-6 || list.some((c, i) => i && c.bot <= list[i - 1].bot + 0.5)) continue;
+        const h = hitsOf(list); if (!best || h < best.h) best = { list, h }; if (!h) break; }
+      return best; };
+    // a ring's area for the bending of the pile; an inner ring sits closer to the centre and counts in proportion
+    const r2f = (d, d2) => Math.max(0.5, (Rc * 1000 - d / 2 - 40 - d2 / 2) / (Rc * 1000));
+    const capC = c => c.n * abar(c.d) + (c.n2 ? c.n2 * abar(c.d2) * r2f(c.d, c.d2) : 0);
+    let best = null;
+    for (let k = Math.max(1, Math.ceil((Htot - 1e-6) / Lmx)); k <= 12 && !best; k++) {
+      for (let n = nMin; n <= nMax; n++) {
+        // diameters chosen cage by cage, then the laps follow the larger diameter at each joint; two passes settle it
+        let ds = Array(k).fill(25), pl = null, ok = true;
+        for (let it = 0; it < 3; it++) { const laps = ds.slice(1).map((d, i) => lapOf(Math.max(d, ds[i]))); pl = lay(laps); if (!pl) { ok = false; break; }
+          ds = pl.list.map(c => DIAS.find(d => n * abar(d) >= needIn(c.bot, c.top) - 1e-6) || 0); if (ds.includes(0)) { ok = false; break; } }
+        if (!ok || !pl) continue;
+        const laps = ds.slice(1).map((d, i) => lapOf(Math.max(d, ds[i]))); pl = lay(laps); if (!pl) continue;
+        const cs = pl.list.map((c, i) => ({ ...c, d: ds[i], n, lapBelow: i ? +(pl.list[i - 1].top - c.bot).toFixed(2) : 0 }));
+        if (cs.some(c => n * abar(c.d) < needIn(c.bot, c.top) - 1e-6)) continue;
+        const wt = cs.reduce((a, c) => a + capC(c) * c.L, 0), score = wt * (1 + 0.04 * (new Set(ds).size - 1)) * (1 + 0.15 * pl.h);
+        if (!best || score < best.score) best = { score, cs, h: pl.h };
+      }
+      // one ring of Ø32 is not enough: an inner ring of the same count, its diameter cage by cage
+      if (!best) { const n = nMax, laps0 = Array(k - 1).fill(lapOf(32)), pl = lay(laps0);
+        if (pl) { const cs = pl.list.map((c, i) => { const need = needIn(c.bot, c.top); const d = 32; let d2 = DIAS.find(dd => n * abar(d) + n * abar(dd) * r2f(d, dd) >= need - 1e-6), n2 = n;
+            if (!d2) { d2 = 32; warn.push(`כלוב ${i + 1}: גם שתי טבעות של ${n}Ø32 אינן מספיקות. יש להגדיל את קוטר הכלונס.`); }
+            const one = n * abar(d) >= need - 1e-6; return { ...c, d, n, d2: one ? null : d2, n2: one ? 0 : n2, lapBelow: i ? +(pl.list[i - 1].top - c.bot).toFixed(2) : 0 }; });
+          best = { cs, h: pl.h, two: true }; } }
+    }
+    if (!best) { warn.push('לא נמצאה חלוקה לכלובים באורך המרבי. יש לבדוק את אורך הכלונס.'); best = { cs: [{ bot: yb0, top: yt0, L: Htot, d: 32, n: nMax, lapBelow: 0 }], h: 0 }; }
+    let cs = best.cs;
+    // the engineer's changes: number of bars for all cages, a diameter per cage
+    if (E.n) { cs.forEach(c => { c.n = E.n; if (c.n2) c.n2 = E.n; }); edited.push('n'); }
+    for (const [i, d] of Object.entries(E.d || {})) if (cs[+i]) { cs[+i].orig = cs[+i].orig || { d: cs[+i].d }; cs[+i].d = d; edited.push('d' + i); }
+    if (edited.length) for (let i = 1; i < cs.length; i++) { const lp = lapOf(Math.max(cs[i].d, cs[i - 1].d)); cs[i].lapBelow = lp; if (cs[i - 1].top - cs[i].bot < lp - 0.005) { cs[i - 1].top = +Math.min(yt0, cs[i].bot + lp).toFixed(2); cs[i - 1].L = +(cs[i - 1].top - cs[i - 1].bot).toFixed(2); } }
+    if (cs.some(c => c.L > Lmx + 1e-6)) warn.push(`כלוב ארוך מ-${Lmx} מ׳ אחרי השינוי. יש לבדוק.`);
+    if (best.h) warn.push('לא נמצאה חלוקה לכלובים שבה כל החפיות מחוץ לבתי העוגן.');
+    if (cs.some(c => c.n > nMax)) warn.push(`${cs[0].n} מוטות בטבעת אחת: יותר מהמרבי ${nMax} (מרווח ${Math.round(sMin * 100)} ס״מ בהיקף).`);
+    cs.forEach(c => { c.cap = capC(c); });
+    const capAt = y => { let c = 0; for (const q of cs) if (y <= q.top + 1e-9 && y >= q.bot - 1e-9) c = Math.max(c, q.cap); return c; };
+    const prov = (f, y) => capAt(y);
+    const cover = { out: [], in: [] };
+    for (let i = 0; i < req.length; i++) { const y = req[i].y; if (y < yb0 - 1e-9) continue; let need = 0; for (const x of req) if (Math.abs(x.y - y) <= shift + 1e-9) need = Math.max(need, x.v); cover.out.push({ y, need, have: capAt(y) }); }
+    cover.in = cover.out;
+    const bad = cover.out.filter(x => x.need > x.have * 1.001);
+    if (bad.length) warn.push(`הכלוב אינו מספיק לכיסוי המעטפת המוסטת בין ${bad.at(-1).y.toFixed(2)} ל-${bad[0].y.toFixed(2)}.`);
+    const F = { d: cs[0].d, n: cs[0].n, sp: null, cb: cs[0].cap, lap: cs[1] ? cs[1].lapBelow : 0, pieces: cs, adds: [], req, warn: [] };
+    return { faces: { out: F, in: F }, cage: true, cages: cs, nMax, sMin, Rc, yb0, yt0, prov, warn, cover, al: shift, lbOf, lapOf, edited, dropped: [] };
+  }
   // one face for a given main spacing.
   // Panel rules: main Ø@20 → extra bars of layer 1 also @20, set between the main bars (→ @10); main Ø@15 → no room in that row,
   // anything more goes to a second layer "ש.2" at @10/15/20.
@@ -1116,7 +1213,12 @@ function splitMain(T, lap, std, yb0, hits) {
     const score = c.length * 100 + bad * 50 + nice * 5 + (Lmax - Math.min(...c)) * 2 + c.reduce((a, b) => a + b, 0) * 0.5;   // fewest pieces, laps clear of anchors, no short pieces, least steel
     if (!best || score < best.score) best = { score, list, bad };
   }
-  if (!best) return { list: [{ bot: yb0, top: yb0 + T, L: Math.ceil(T) }], warn: 'הקיר ארוך מ-3 מוטות סטנדרטיים.' };
+  // a long wall (deep toe): as many pieces as it takes, never longer than the maximum, all of one length but the top one
+  for (let k = 4; !best && k <= 30; k++) for (const a of std) { const rest = T - (k - 1) * a + (k - 1) * lap; if (rest < Lmin - 1e-6 || rest > Lmax + 1e-6) continue;
+    let y = yb0, list = [], bad = 0; const c = [...Array(k - 1).fill(a), up(rest)];
+    c.forEach((L, i) => { const bot = i ? y - lap : y; list.push({ bot, top: bot + L, L }); if (i) bad += hits(bot, y) ? 1 : 0; y = bot + L; });
+    const score = bad * 50 + (Lmax - a) * 2; if (!best || score < best.score) best = { score, list, bad }; }
+  if (!best) return { list: [{ bot: yb0, top: yb0 + Math.min(T, Lmax), L: Math.min(Math.ceil(T), Lmax) }], warn: 'לא נמצאה חלוקה למוטות באורך המרבי.' };
   return { list: best.list, warn: best.bad ? 'לא נמצאה חלוקה שבה כל החפיות מחוץ לבתי העוגן.' : '' };
 }
 // ---- stirrups: dense zone at the top, minimum elsewhere, tighter where shear needs it
@@ -1646,7 +1748,10 @@ function buildJobModel(j) {
     if (da.length && da.length !== wa.length) m.anchorMismatch = { w: wa.length, d: da.length };
   }
   if (j.over) { for (const [k, v] of Object.entries(j.over.top || {})) m[k] = typeof v === 'object' && v ? { ...m[k], ...v } : v; Object.assign(m.sec, j.over.sec || {}); }
-  m.s2.slabs = j.slabs.filter(y => y > m.base && y <= m.top + 0.01).sort((a, b) => b - a).map(y => ({ y, on: (j.slabOn || {})[y.toFixed(2)] !== false }));
+  // a slab level on the drawing is its top; the support is the slab's centre. The thickness is rarely written, so the
+  // office takes 30 cm (support 15 cm below the level) unless the engineer sets another. WALLAP props are centrelines already.
+  const tS = j.slabFrom === 'wallap' ? 0 : (j.slabT ?? 0.30);
+  m.s2.slabs = j.slabs.filter(y => y > m.base && y <= m.top + 0.01).sort((a, b) => b - a).map(lv => ({ lvl: lv, t: tS, y: +Math.min(m.top, lv - tS / 2).toFixed(3), on: (j.slabOn || {})[lv.toFixed(2)] !== false })).filter(sl => sl.y > m.base + 1e-6);
   m.anchors.forEach((a, i) => { if (a.T == null) a.T = Math.round(a.H / Math.cos(a.incl * Math.PI / 180) / GW) * GW;
     // pile walls: anchor spacing from WALLAP when given, else whole pile bays within 1.5–2.5 m and ≤ 60 t per anchor
     const st = j.rep.R.struts.find(x => x.no === a.no), s0 = st && st.spacing > 1.01 ? st.spacing : null;
@@ -1687,7 +1792,9 @@ function section(m, fr, sol, W = 420, opt = {}) {
   s += `<rect x="${xw1}" y="${Y(m.gl)}" width="${W - xw1}" height="${Y(m.toe) + 14 - Y(m.gl)}" fill="url(#hs)"/><rect x="0" y="${Y(m.exc)}" width="${xw0}" height="${Y(m.toe) + 14 - Y(m.exc)}" fill="url(#hs)" opacity=".55"/>`;
   s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.gl)}" y2="${Y(m.gl)}" stroke="var(--envl)" stroke-width="1.5"/><line x1="0" x2="${xw0}" y1="${Y(m.exc)}" y2="${Y(m.exc)}" stroke="var(--envl)" stroke-width="1.5"/>`;
   if (m.wt > m.toe && m.wt < m.gl) s += `<line x1="${xw1}" x2="${W}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="5 3"/><path d="M${W - 30} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>` + lbl(W - 34, Y(m.wt) - 2, `מ״ת \u2066${el(m.wt)}\u2069`, 'var(--water)', 'end');
-  for (const sl of m.s2.slabs) s += `<rect x="${xw0 * 0.05}" y="${Y(sl.y)}" width="${xw0 * 0.95}" height="${Math.max(3, 0.3 * k)}" fill="${sl.on ? 'var(--grid)' : 'none'}" stroke="var(--line)" ${sl.on ? '' : 'stroke-dasharray="3 2"'}/>`;
+  for (const sl of m.s2.slabs) { const lv = sl.lvl ?? sl.y, t = sl.t || 0.3;
+    s += `<rect x="${xw0 * 0.05}" y="${Y(lv)}" width="${xw0 * 0.95}" height="${Math.max(3, t * k)}" fill="${sl.on ? 'var(--grid)' : 'none'}" stroke="var(--line)" ${sl.on ? '' : 'stroke-dasharray="3 2"'}/>`;
+    if (!bars) s += `<line x1="${xw0 * 0.05}" x2="${W}" y1="${Y(sl.y)}" y2="${Y(sl.y)}" stroke="var(--s2)" stroke-opacity=".4" stroke-dasharray="3 4" stroke-width=".8"/>` + lbl(xw0 * 0.06, Y(lv) - 3, `תקרה \u2066${el(lv)}\u2069`, sl.on ? 'var(--s2)' : 'var(--muted)', 'start', 'font-size="10"'); }
   s += `<rect x="${xw0}" y="${Y(m.top)}" width="${tw}" height="${Y(m.toe) - Y(m.top)}" fill="${pile ? 'var(--surface-2)' : 'color-mix(in srgb,var(--water) 28%,var(--surface))'}" stroke="var(--wall)" stroke-width="1.4"/>`;
   for (const a of m.anchors) { const r = a.incl * Math.PI / 180, Ln = W - xw1 - 8, ya = Y(a.y), R0 = 30;
     s += `<line x1="${xw1}" y1="${ya}" x2="${xw1 + Ln * Math.cos(r)}" y2="${ya + Ln * Math.sin(r)}" stroke="var(--anchor)" stroke-width="2"/>`;
@@ -1701,6 +1808,7 @@ function section(m, fr, sol, W = 420, opt = {}) {
   const xs = xw1 + 10;
   if (!bars) { s += wallMark(m, fr, xw0, xw1, W); return fig('חתך וסכמה', `${wallName(m)} · ללא פריסת ברזל`, W, s); }
   for (const z of sol.stir.zones) { const y1 = Y(z.top), y2 = Y(z.bot); s += `<path d="M${xs - 3} ${y1}h6M${xs} ${y1}V${y2}M${xs - 3} ${y2}h6" stroke="#1d6b3a" stroke-width="1.4" fill="none"/>`; if (y2 - y1 > 60) s += vtxt(xs + 9, (y1 + y2) / 2, `Ø${z.d}@${cmS(z.sp)} ${pile ? 'ספירלה' : 'חישוקים'} · ${Lcm(z.top - z.bot)}`, '#1d6b3a', 11); }
+  if (L.cage) return cageSection(m, fr, sol, W, s, xw0, xw1, tw);
   // bars: outer face (ב.ח) and inner face (ב.פ) in their own colours; extra bars of layer 1 sit between the main bars, "ש.2" is a second layer
   // columns as in the cage: each face's main bars nearest its own face, extra bars of layer 1 next, "ש.2" innermost.
   // drawing right to left: ב.ח main (soil side) → ב.ח extras → ב.ח ש.2 | gap | ב.פ ש.2 → ב.פ extras → ב.פ main (site side)
@@ -1740,6 +1848,23 @@ function section(m, fr, sol, W = 420, opt = {}) {
   s += `<line x1="${col(ci) - 4}" x2="${xw0 - 4}" y1="${Y(L.yb0)}" y2="${Y(L.yb0)}" stroke="var(--muted)" stroke-dasharray="3 2"/>` + lbl(xw0 - 28, Y(L.yb0) + 13, `ללא ברזל ${Lcm(L.yb0 - m.toe)}`, 'var(--muted)', 'end') + lbl(xw0 - 28, Y(L.yt0) - 3, `קוץ ${Lcm(L.yt0 - m.top)}`, 'var(--muted)', 'end');
   s += lbl(xw0 / 2, PH - 6, 'ב.פ · לפנים המגרש', 'var(--bin)') + lbl((xw1 + W) / 2, PH - 6, 'ב.ח · לכיוון האדמה', 'var(--bout)');
   return fig('חתך ופריסת ברזל', `${pile ? `כלונס Ø${Math.round(sc.D * 100)} @ ${sc.s} מ׳` : `קיר סלארי ${Math.round(sc.h * 100)} ס״מ`} · ב.ח כחול · ב.פ סגול`, W, s);
+}
+// pile cages in elevation (two columns so every lap shows) and the cage in plan: n bars evenly round the ring
+function cageSection(m, fr, sol, W, s, xw0, xw1, tw) {
+  const Y = fr.Y, L = sol.L, sc = m.sec, cs = L.cages, clr = 'var(--bout)', cols = [xw0 - 70, xw0 - 110];
+  cs.forEach((c, i) => { const x = cols[i % 2], y1 = Y(c.top), y2 = Y(c.bot);
+    s += `<line class="barhit" data-bar="cage:${i}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2.6"/><line class="barhit" data-bar="cage:${i}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="transparent" stroke-width="12"/>`;
+    if (c.n2) s += `<line x1="${x + 8}" x2="${x + 8}" y1="${y1}" y2="${y2}" stroke="${clr}" stroke-width="2" stroke-dasharray="7 3"/>`;
+    s += vtxt(x - 6, (y1 + y2) / 2, `כלוב ${i + 1} · \u2066${cageTxt(c)} L=${Lcm(c.L)}\u2069`, clr, 11);
+    if (i) { const p = cs[i - 1], xp = cols[(i - 1) % 2], xa = Math.min(x, xp) - 3, xb = Math.max(x, xp) + 3; s += `<path d="M${xa} ${Y(p.top)}H${xb}M${xa} ${Y(c.bot)}H${xb}" stroke="var(--anchor)" stroke-dasharray="2 2"/>` + vtxt(xb + 4, (Y(p.top) + Y(c.bot)) / 2, `חפייה ${Lcm(c.lapBelow)}`, 'var(--anchor)', 9); } });
+  // plan of the cage
+  const c0 = cs.reduce((a, c) => c.n * abar(c.d) > a.n * abar(a.d) ? c : a, cs[0]), R0 = 34, cx = 74, cy = Math.max(Y(m.exc) + 52, (Y(m.exc) + Y(m.toe)) / 2 - 16), rr = R0 * L.Rc / (sc.D / 2);
+  s += `<circle cx="${cx}" cy="${cy}" r="${R0}" fill="var(--surface-2)" stroke="var(--wall)" stroke-width="1.2"/><circle cx="${cx}" cy="${cy}" r="${rr + 3}" fill="none" stroke="#1d6b3a" stroke-width="1"/>`;
+  for (let k = 0; k < c0.n; k++) { const a = 2 * Math.PI * k / c0.n; s += `<circle cx="${(cx + rr * Math.cos(a)).toFixed(1)}" cy="${(cy + rr * Math.sin(a)).toFixed(1)}" r="2.4" fill="${clr}"/>`; }
+  if (c0.n2) for (let k = 0; k < c0.n2; k++) { const a = 2 * Math.PI * (k + 0.5) / c0.n2, r2 = rr - 7; s += `<circle cx="${(cx + r2 * Math.cos(a)).toFixed(1)}" cy="${(cy + r2 * Math.sin(a)).toFixed(1)}" r="2" fill="${clr}" opacity=".7"/>`; }
+  s += lbl(cx, cy + R0 + 14, `${c0.n} מוטות · מרווח ${cmS(2 * Math.PI * L.Rc / c0.n)} ס״מ`, 'var(--ink)') + lbl(cx, cy + R0 + 27, `n ≤ 2π(R−c)/${cmS(L.sMin)} = ${L.nMax}`, 'var(--muted)');
+  s += `<line x1="${cols[1] - 14}" x2="${xw0 - 4}" y1="${Y(L.yb0)}" y2="${Y(L.yb0)}" stroke="var(--muted)" stroke-dasharray="3 2"/>` + lbl(cols[1] - 18, Y(L.yb0) + 4, `ללא ברזל ${Lcm(L.yb0 - m.toe)}`, 'var(--muted)', 'end') + lbl(xw0 - 28, Y(L.yt0) - 3, `קוץ ${Lcm(L.yt0 - m.top)}`, 'var(--muted)', 'end');
+  return fig('חתך ופריסת ברזל', `כלונס Ø${Math.round(sc.D * 100)} @ ${sc.s} מ׳ · כלובים אחידים`, W, s);
 }
 // static scheme with the loads that act on it; slab and base checkboxes switch supports on and off
 const wallName = m => m.sec.type === 'pile' ? `כלונסאות Ø${Math.round(m.sec.D * 100)} @${Math.round(m.sec.s * 100)}` : `קיר סלארי ${Math.round(m.sec.h * 100)} ס״מ`;
@@ -1791,8 +1916,10 @@ function scheme(m, fr, sol, W = 270) {
   if (m.wt < m.gl && m.wt > m.base) s += `<line x1="${x}" x2="${W - 26}" y1="${Y(m.wt)}" y2="${Y(m.wt)}" stroke="var(--water)" stroke-dasharray="4 3" stroke-width=".8"/><path d="M${W - 31} ${Y(m.wt) - 8}h10l-5 7z" fill="var(--water)"/>` + lbl(W - 34, Y(m.wt) - 3, `מ״ת \u2066${el(m.wt)}\u2069`, 'var(--water)', 'end');
   s += `<line x1="${x}" x2="${x}" y1="${Y(m.top)}" y2="${Y(m.base)}" stroke="var(--wall)" stroke-width="3"/>`;
   // slabs: support triangle + checkbox (V = support, X = not a support)
-  m.s2.slabs.forEach((sl, i) => { const yy = Y(sl.y);
-    s += `<path d="M${x - 2} ${yy}l-11 -7v14z" fill="none" stroke="${sl.on ? 'var(--s2)' : 'var(--line)'}" stroke-width="2" ${sl.on ? '' : 'stroke-dasharray="2 2"'}/>` + lbl(x - 32, yy + 3, el(sl.y), sl.on ? 'var(--s2)' : 'var(--muted)', 'end') + ckBox(x - 28, yy, sl.on, `data-slab="${sl.y.toFixed(2)}"`, 'תקרה ' + el(sl.y) + ' כסמך'); });
+  m.s2.slabs.forEach((sl, i) => { const yy = Y(sl.y), lv = sl.lvl ?? sl.y, c = sl.on ? 'var(--s2)' : 'var(--muted)';
+    // a faint dashed line from the slab on the section to its support here, so the eye pairs them; the slab's level on it
+    s += `<line x1="0" x2="${x - 14}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-opacity=".45" stroke-dasharray="3 4" stroke-width=".8"/>`;
+    s += `<path d="M${x - 2} ${yy}l-11 -7v14z" fill="none" stroke="${sl.on ? 'var(--s2)' : 'var(--line)'}" stroke-width="2" ${sl.on ? '' : 'stroke-dasharray="2 2"'}/>` + lbl(x - 32, yy + 3, el(sl.y), c, 'end') + ckBox(x - 28, yy, sl.on, `data-slab="${lv.toFixed(2)}"`, `תקרה ${el(lv)}, סמך במרכזה ${el(sl.y)}`); });
   if (m.s1.on) for (const a of m.anchors) if (a.y > m.base) s += `<circle cx="${x}" cy="${Y(a.y)}" r="3" fill="var(--s1)"/>`;
   // no slabs: the anchors are the final-state supports, drawn as such
   if (sol && sol.finalMode !== 'slabs') s += lbl(x + 4, Y(m.top) - 28, sol.finalMode === 'mechanism' ? '⚠ מכניזם: אין סמכים מעל בסיס פרקי · אין פתרון' : 'קונזולה רתומה בבסיס (אין תקרות)', sol.finalMode === 'mechanism' ? 'var(--crit)' : 'var(--anchor)', 'start', 'font-weight="700"');
@@ -1895,7 +2022,7 @@ function stepCheck() {
     return `<div class="panel"><div class="phead"><h2>${esc(j.title)} <span class="hint">← WALLAP ${esc(j.rep.runId)}</span></h2><span class="chip ${nW ? 'warn' : 'good'}">${nW ? nW + ' סעיפים לבדיקה' : 'הכול תואם'}</span></div>
       <div class="tscroll"><table><thead><tr><th>סעיף</th><th class="n">WALLAP</th><th class="n">תכנית</th><th class="n">הפרש</th><th>מצב</th><th>הערה</th><th>לחישוב</th></tr></thead><tbody>${body}</tbody></table></div>
       <h3 style="margin:14px 0 6px">תקרות עתידיות (סמכים במצב הסופי)</h3>
-      <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : j.sec ? `לא זוהו תקרות בחתך ${esc(j.title)} בתכנית. הזינו את מפלסי התקרות לפי החתך, מופרדים בפסיק.` : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.sec && j.rep.m0.props.length ? `<span class="hint" style="width:100%">לעיון בלבד, ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
+      <div class="slabed"><input type="text" inputmode="decimal" data-slabs="${ji}" value="${esc(j.slabs.map(v => v.toFixed(2)).join(', '))}" aria-label="מפלסי תקרות"><label class="hint" style="white-space:nowrap">עובי תקרה <input type="number" min="0" max="150" step="5" data-slabt="${ji}" value="${Math.round((j.slabT ?? 0.30) * 100)}" style="width:64px"> ס״מ · סמך במרכז התקרה</label><span class="hint">${j.slabFrom === 'drawing' ? 'זוהו מהתקרות האפורות בתכנית החתכים (פני תקרה). יש לוודא.' : j.slabFrom === 'wallap' ? 'נלקחו מהתמיכות בשלב האחרון של WALLAP.' : j.demoSlabs ? 'מפלסי דוגמה בלבד. יש להזין לפי האדריכלות.' : j.sec ? `לא זוהו תקרות בחתך ${esc(j.title)} בתכנית. הזינו את מפלסי התקרות לפי החתך, מופרדים בפסיק.` : 'לא נמצאו. הזינו מפלסי תקרות מופרדים בפסיק.'}</span>${j.sec && j.rep.m0.props.length ? `<span class="hint" style="width:100%">לעיון בלבד, ב-WALLAP: ${j.rep.m0.props.map(p => el(p.y)).join(', ')}</span>` : ''}</div>
       ${j.slabs.length ? '' : '<p class="msg crit" style="margin-top:8px">לא הוגדרו תקרות. בלי תקרות המצב הסופי לא יחושב, והתכן יהיה לפי WALLAP בלבד.</p>'}
       ${j.mt && j.mt.cat === 'none' ? `<div class="msg crit" style="margin-top:10px"><b>אין התאמה בין הדוח לחתך.</b> ${esc(j.mt.why.join('; '))}. ייתכן שהועלה דוח של חתך אחר.</div>` : ''}
       ${needsAck(j, rows) ? `<label class="chk ack ${j.ack ? 'on' : ''}"><input type="checkbox" data-ack="${ji}" ${j.ack ? 'checked' : ''}> <b>ידוע לי שאין התאמה בין דוח ה-WALLAP לחתך ${esc(j.title)}${rows.find(r => r.cnt) ? ' (מספר העוגנים שונה)' : ''}.</b> החישוב ימשיך לפי WALLAP, והשרטוט יסומן ⚠.</label>` : ''}
@@ -1909,7 +2036,9 @@ function stepCheck() {
 
 // ---------- step 4: results
 const caseName = (sol, id) => id === 'w' ? 'WALLAP' : (sol.cases.find(c => c.id === id) || {}).label || '–';
-function barsAt(sol, m, f, y) { const F = sol.L.faces[f], pile = m.sec.type === 'pile'; const parts = []; if (y >= sol.L.yb0 - 1e-9) parts.push(pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`); for (const a of F.adds) if (y <= a.top + 1e-9 && y >= a.bot - 1e-9) parts.push((a.layer === 2 ? 'ש.2 ' : '') + (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`)); return parts.join(' + ') || '—'; }
+const bMark = b => b.face === 'cage' ? `כלוב ${b.cage}${b.layer === 2 ? ' · טבעת פנימית' : ''}` : `${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}`;
+const cageTxt = c => `${c.n}Ø${c.d}${c.n2 ? ` + ${c.n2}Ø${c.d2} פנימי` : ''}`;
+function barsAt(sol, m, f, y) { if (sol.L.cage) { const cs = sol.L.cages.filter(c => y <= c.top + 1e-9 && y >= c.bot - 1e-9); return cs.map(cageTxt).join(' / ') || '—'; } const F = sol.L.faces[f], pile = m.sec.type === 'pile'; const parts = []; if (y >= sol.L.yb0 - 1e-9) parts.push(pile ? `${F.n}Ø${F.d}` : `Ø${F.d}@${cmS(F.sp)}`); for (const a of F.adds) if (y <= a.top + 1e-9 && y >= a.bot - 1e-9) parts.push((a.layer === 2 ? 'ש.2 ' : '') + (pile ? `${a.n}Ø${a.d}` : `Ø${a.d}@${cmS(a.sp)}`)); return parts.join(' + ') || '—'; }
 function stepResults() {
   if (!S.jobs.length) return '<div class="panel">אין חתכים.</div>';
   const j = S.jobs[S.cur], sol = solveJob(j), m = j.m, sc = m.sec, u = U(), g = sol.gov, pile = sc.type === 'pile', F = sol.L.faces;
@@ -1930,7 +2059,7 @@ function stepResults() {
     <div class="kpi"><span class="l">M− מרבי · מותח את ב.פ</span><span class="v">${fu(g.Mneg.Mneg)}<span>${u.Mm}</span></span><span class="s">${el(g.Mneg.y)} · ${caseName(sol, g.Mneg.govN)}</span></div>
     <div class="kpi"><span class="l">גזירה מרבית</span><span class="v">${fu(g.V.Vabs)}<span>${u.Fm}</span></span><span class="s">${el(g.V.y)}</span></div>
     <div class="kpi ${wkMax > sc.wkLim + 1e-6 ? 'bad' : 'ok'}"><span class="l">רוחב סדק מרבי</span><span class="v">${fx(wkMax, 2)}<span>מ״מ</span></span><span class="s">מותר ${sc.wkLim} · ${el(g.wk.y)}</span></div>
-    <div class="kpi"><span class="l">ב.ח · ב.פ (ראשי)</span><span class="v" style="font-size:18px">${bars('out')} · ${bars('in')}</span><span class="s">${['out', 'in'].reduce((a, f) => a + F[f].adds.length, 0)} תוספות ברזל${['out', 'in'].some(f => F[f].adds.some(a => a.layer === 2)) ? ' · כולל שכבה 2' : ''} · חפייה ${Lcm(F.out.lap)}</span></div>
+    ${sol.L.cage ? `<div class="kpi"><span class="l">כלובים (מלמטה למעלה)</span><span class="v" style="font-size:18px">${sol.L.cages.map(cageTxt).join(' · ')}</span><span class="s">${sol.L.cages.length} כלובים · L ${sol.L.cages.map(c => Lcm(c.L)).join('/')} · עד ${sol.L.nMax} מוטות בטבעת</span></div>` : `<div class="kpi"><span class="l">ב.ח · ב.פ (ראשי)</span><span class="v" style="font-size:18px">${bars('out')} · ${bars('in')}</span><span class="s">${['out', 'in'].reduce((a, f) => a + F[f].adds.length, 0)} תוספות ברזל${['out', 'in'].some(f => F[f].adds.some(a => a.layer === 2)) ? ' · כולל שכבה 2' : ''} · חפייה ${Lcm(F.out.lap)}</span></div>`}
   </div>
   <div class="bigtabs" role="tablist">${tabs.map(([k, t, sub], i) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}"><b>${i + 1}</b><span>${t}<small>${sub}</small></span></button>`).join('')}</div>
   <div class="sheet">${({ scheme: tabScheme, rebar: tabLayout, calc: tabRebar, crack: tabCrack })[S.tab](j)}</div>
@@ -2088,13 +2217,25 @@ function tabRebar(j) {
   const r = sol.gov.V, k = Math.min(2, 1 + Math.sqrt(200 / g.d));
   const sh = [['מפלס קובע', '', el(r.y)], ['V<sub>Ed</sub>', pile ? `V/m × s` : 'מעטפת', `${fu(r.VEd)} ${u.F}`], ['k', '1 + √(200/d) ≤ 2', k.toFixed(2)], ['V<sub>Rd,c</sub>', '0.18/γc·k·(100ρ fck)^⅓·bw·d', `${fu(r.VRdc)} ${u.F}`],
     ['A<sub>sw</sub>/s נדרש', r.aswReq ? 'V<sub>Ed</sub>/(0.9·d·f<sub>ywd</sub>·cotθ), θ = 45°' : 'V<sub>Ed</sub> ≤ V<sub>Rd,c</sub> → מינימום', r.aswReq ? `${cm2(r.aswReq)} cm²/m` : '—'], ['A<sub>sw</sub> בשורה', pile ? `${sol.stir.tieType}: 2 × (π/4) × πØ²/4 (חישוק עגול, שמרני)` : `${sol.stir.legs} רגליים למטר × πØ²/4`, `${cm2((pile ? Math.PI / 2 : sol.stir.legs) * Math.PI * sol.stir.d ** 2 / 4)} cm²`], ['<b>מסופק</b>', pile ? `${sol.stir.tieType}: 8@15 → 10@15 → 10@10 → 12@15 …` : `2 רגלי חישוק + ${sol.stir.ties} קלמרות, אותו Ø ופסיעה`, `<span class="res">Ø${sol.stir.d}@${cmS(r.spSt)}</span>`]];
-  return `${loadsNote(j, 'uls')}<div class="calc">${face('out')}${face('in')}<div class="panel"><h2 style="margin-bottom:8px">גזירה</h2><div class="eqs">${sh.map(([a, b, c]) => `<div><span>${a}</span><code>${b}</code><b>${c}</b></div>`).join('')}</div></div></div>${designTable(j)}`;
+  return `${loadsNote(j, 'uls')}<div class="calc">${sol.L.cage ? ringCalc(j) : face('out') + face('in')}<div class="panel"><h2 style="margin-bottom:8px">גזירה</h2><div class="eqs">${sh.map(([a, b, c]) => `<div><span>${a}</span><code>${b}</code><b>${c}</b></div>`).join('')}</div></div></div>${designTable(j)}`;
+}
+function ringCalc(j) {
+  const m = j.m, sol = j.sol, sc = m.sec, u = U(), per = sol.per, g = geom(sc), f = matl(sc), L = sol.L;
+  const r = argmaxR(sol.rows, x => x.reqOut), M = Math.max(r.Mpos, -r.Mneg) * per, prov = r.provOut, minT = sc.rhoPile * g.Ac, need = Math.max(r.reqOut, minT);
+  const Q = [['מפלס קובע', '', el(r.y)], ['M<sub>Ed</sub> לכלונס', `max(M+, |M−|) × s = ${fu(Math.max(r.Mpos, -r.Mneg))} × ${sc.s}`, `${fu(M)} ${u.M}`],
+    ['A<sub>s,ULS</sub> בטבעת', 'כלוב אחיד, תאימות עיבורים בחתך עגול', `${cm2(r.ulsOut - r.AsN)} cm²`], ['תוספת לכוח אנכי', 'N·s/σN', `${cm2(r.AsN)} cm²`],
+    ['A<sub>s,min</sub>', `${(sc.rhoPile * 100).toFixed(2)}% · A<sub>c</sub>`, `${cm2(minT)} cm²`], ['A<sub>s</sub> לסדיקה', `חתך עגול סדוק, w<sub>k</sub> ≤ ${sc.wkLim}`, `${cm2(r.crOut)} cm²`],
+    ['<b>A<sub>s</sub> נדרש</b>', 'max(ULS + N, min, סדיקה)', `<span class="res">${cm2(need)} cm²</span>`],
+    ['מוטות בטבעת', `n ≤ 2π(R − c)/s = 2π·${cmS(L.Rc)}/${cmS(L.sMin)}`, `${L.nMax}`],
+    ['<b>מסופק</b>', barsAt(sol, m, 'out', r.y), `<span class="res">${cm2(prov)} cm² ${prov >= need * 0.999 ? '✓' : '✗'}</span>`]];
+  return `<div class="panel"><h2 style="margin-bottom:8px">כלוב הכלונס · טבעת אחידה</h2><div class="eqs">${Q.map(([a, b, c]) => `<div><span>${a}</span><code>${b}</code><b>${c}</b></div>`).join('')}</div>
+    <p class="hint" style="margin-top:8px">הכלוב עגול ואחיד: אותו מספר מוטות בכל הכלובים, הקוטר יכול להשתנות מכלוב לכלוב. הכלובים באורך שווה בחפייה 2Lb. טבעת פנימית רק אם טבעת אחת של Ø32 אינה מספיקה.</p></div>`;
 }
 function tableRows(sol) { const g = new Set(Object.values(sol.gov)); return sol.rows.filter(r => Math.abs(r.y * 2 - Math.round(r.y * 2)) < 1e-6 || g.has(r)); }
 function designTable(j) {
   const m = j.m, sol = j.sol, u = U(), pile = m.sec.type === 'pile', g = new Set(Object.values(sol.gov));
-  const head = ['מפלס', `M+ ${u.Mm}`, `M− ${u.Mm}`, `V ${u.Fm}`, 'נדרש חוץ', 'מסופק חוץ', 'נדרש פנים', 'מסופק פנים', `V<sub>Rd,c</sub> ${u.F}`, pile ? 'ספירלה' : 'חישוקים', 'קובע'];
-  const rows = tableRows(sol).map(r => ({ c: [el(r.y), fu(r.Mpos), fu(r.Mneg), fu(r.Vabs), cm2(r.reqOut), cm2(r.provOut), cm2(r.reqIn), cm2(r.provIn), fu(r.VRdc), r.spSt ? `Ø${sol.stir.d}@${cmS(r.spSt)}` : '–', caseName(sol, r.Mpos >= -r.Mneg ? r.govP : r.govN)], gv: g.has(r), bad: (r.reqOut > r.provOut * 1.001 || r.reqIn > r.provIn * 1.001) && r.y >= sol.L.yb0 }));
+  const head = ['מפלס', `M+ ${u.Mm}`, `M− ${u.Mm}`, `V ${u.Fm}`, pile ? 'נדרש בכלוב' : 'נדרש חוץ', pile ? 'מסופק בכלוב' : 'מסופק חוץ', pile ? '–' : 'נדרש פנים', pile ? '–' : 'מסופק פנים', `V<sub>Rd,c</sub> ${u.F}`, pile ? 'ספירלה' : 'חישוקים', 'קובע'];
+  const rows = tableRows(sol).map(r => ({ c: [el(r.y), fu(r.Mpos), fu(r.Mneg), fu(r.Vabs), cm2(r.reqOut), cm2(r.provOut), pile ? '' : cm2(r.reqIn), pile ? '' : cm2(r.provIn), fu(r.VRdc), r.spSt ? `Ø${sol.stir.d}@${cmS(r.spSt)}` : '–', caseName(sol, r.Mpos >= -r.Mneg ? r.govP : r.govN)], gv: g.has(r), bad: (r.reqOut > r.provOut * 1.001 || r.reqIn > r.provIn * 1.001) && r.y >= sol.L.yb0 }));
   j.tsv = [head.map(h => h.replace(/<[^>]+>/g, '')).join('\t'), ...rows.map(r => r.c.join('\t'))].join('\n');
   return `<div class="panel"><div class="phead"><h2>טבלת תכן לאורך הקיר</h2><button type="button" data-copy="tsv">העתק לאקסל</button></div><p class="hint" style="margin:0 0 8px">כל 0.5 מ׳ ובמפלסים הקובעים. ברזל בסמ״ר ${pile ? 'לצד כלונס' : 'למטר'}.</p>
   <div class="tscroll" style="max-height:460px"><table><thead><tr>${head.map((h, i) => `<th class="${i && i < 10 ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="${r.gv ? 'gov' : r.bad ? 'bad' : ''}">${r.c.map((v, i) => `<td class="${i < 10 ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
@@ -2104,8 +2245,9 @@ function tabCrack(j) {
   const m = j.m, sol = j.sol, sc = m.sec, u = U(), fr = frame(m), pile = sc.type === 'pile';
   const r = sol.gov.wk, fk = r.ckOut.wk >= r.ckIn.wk ? 'out' : 'in', c = fk === 'out' ? r.ckOut : r.ckIn;
   const L = [['מפלס קובע · פן', '', `${el(r.y)} · ${fk === 'out' ? 'חוץ' : 'פנים'}`], ['M<sub>ser</sub>', sol.expo === 'ser' ? 'F_ser: מצב סופי ×1.0 ו-WALLAP בשירות' : 'F_sus: מצב סופי, עפר ומים בלבד', `${fu(c.M)} ${pile ? u.M : u.Mm}`],
-    ['M<sub>cr</sub>', 'fctm·b·h²/6', `${fu(c.Mcr * 1)} ${pile ? u.M : u.Mm}`], ['A<sub>s</sub> מסופק', barsAt(sol, m, fk, r.y), `${cm2(c.As)} cm²`]];
-  if (c.cracked) L.push(['n = E<sub>s</sub>/E<sub>cm</sub>', '200/(22·((fck+8)/10)^0.3)', c.ae.toFixed(2)], ['x · z', 'חתך סדוק אלסטי', `${c.x.toFixed(0)} · ${c.z.toFixed(0)} mm`], ['σ<sub>s</sub>', 'M<sub>ser</sub>/(A<sub>s</sub>·z)', `${c.sig.toFixed(0)} MPa`], ['ρ<sub>p,eff</sub>', `A<sub>s</sub>/(b·h<sub>c,eff</sub>), h<sub>c,eff</sub> = ${c.hce.toFixed(0)}`, c.rpe.toFixed(4)],
+    ['M<sub>cr</sub>', pile ? 'fctm·πD³/32' : 'fctm·b·h²/6', `${fu(c.Mcr * 1)} ${pile ? u.M : u.Mm}`], ['A<sub>s</sub> מסופק', barsAt(sol, m, fk, r.y), `${cm2(c.As)} cm²`]];
+  if (c.cracked && c.ring) L.push(['n = E<sub>s</sub>/E<sub>cm</sub>', '200/(22·((fck+8)/10)^0.3)', c.ae.toFixed(2)], ['x', 'ציר ניטרלי, חתך עגול סדוק (בטון בלחיצה + n·As)', `${c.x.toFixed(0)} mm`], ['σ<sub>s</sub>', 'n·M·(d<sub>max</sub> − x)/I<sub>cr</sub> במוט הקיצוני', `${c.sig.toFixed(0)} MPa`], ['ρ<sub>p,eff</sub>', `A<sub>s</sub> בתוך h<sub>c,eff</sub> = ${c.hce.toFixed(0)} / שטח הקטע`, c.rpe.toFixed(4)], ['s<sub>r,max</sub>', '3.4c + 0.425·k1·k2·Ø/ρ<sub>p,eff</sub>', `${c.sr.toFixed(0)} mm`], ['ε<sub>sm</sub> − ε<sub>cm</sub>', 'max(…, 0.6σ<sub>s</sub>/E<sub>s</sub>)', (c.de * 1000).toFixed(3) + '‰']);
+  else if (c.cracked) L.push(['n = E<sub>s</sub>/E<sub>cm</sub>', '200/(22·((fck+8)/10)^0.3)', c.ae.toFixed(2)], ['x · z', 'חתך סדוק אלסטי', `${c.x.toFixed(0)} · ${c.z.toFixed(0)} mm`], ['σ<sub>s</sub>', 'M<sub>ser</sub>/(A<sub>s</sub>·z)', `${c.sig.toFixed(0)} MPa`], ['ρ<sub>p,eff</sub>', `A<sub>s</sub>/(b·h<sub>c,eff</sub>), h<sub>c,eff</sub> = ${c.hce.toFixed(0)}`, c.rpe.toFixed(4)],
     ['s<sub>r,max</sub>', '3.4c + 0.425·k1·k2·Ø/ρ<sub>p,eff</sub>', `${c.sr.toFixed(0)} mm`], ['ε<sub>sm</sub> − ε<sub>cm</sub>', 'max(…, 0.6σ<sub>s</sub>/E<sub>s</sub>)', (c.de * 1000).toFixed(3) + '‰']);
   L.push(['<b>w<sub>k</sub></b>', 's<sub>r,max</sub>·(ε<sub>sm</sub> − ε<sub>cm</sub>)', `<span class="res">${fx(c.wk, 3)} mm ${c.wk <= sc.wkLim + 1e-6 ? '✓' : '✗'}</span>`]);
   const rows = tableRows(sol).map(r => `<tr class="${Math.max(r.ckOut.wk, r.ckIn.wk) > sc.wkLim + 1e-6 ? 'bad' : ''}"><td class="n">${el(r.y)}</td><td class="n">${fu(r.MsPos)}</td><td class="n">${cm2(r.provOut)}</td><td class="n">${r.ckOut.cracked ? r.ckOut.sig.toFixed(0) : '–'}</td><td class="n">${r.ckOut.cracked ? fx(r.ckOut.wk, 3) : 'לא נסדק'}</td><td class="n">${fu(r.MsNeg)}</td><td class="n">${cm2(r.provIn)}</td><td class="n">${r.ckIn.cracked ? r.ckIn.sig.toFixed(0) : '–'}</td><td class="n">${r.ckIn.cracked ? fx(r.ckIn.wk, 3) : 'לא נסדק'}</td></tr>`).join('');
@@ -2114,11 +2256,11 @@ function tabCrack(j) {
     <label class="chk" style="margin-top:8px"><input type="checkbox" data-crackon ${sc.crackOn ? 'checked' : ''}> להגדיל ברזל לפי סדיקה</label>
     <label style="margin-top:8px;display:block">סביבת חשיפה לסדיקה (ת״י 940-3.1 ← ת״י 466-1)<select data-set="sec.exposure">${[['auto', `אוטומטי לפי מי תהום (כעת: ${sol.expo === 'ser' ? 'F_ser' : 'F_sus'})`], ['sus', 'קלה / לא אגרסיבית (סוג 3, 9) · F_sus'], ['ser', 'מי תהום, אטימות או קרקע אגרסיבית (5, 10, 11…) · F_ser']].map(([v, t]) => `<option value="${v}" ${(sc.exposure || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <p class="hint" style="margin:6px 0 0">${sol.expo === 'ser' ? 'F_ser מלא: כל העומסים במקדם 1.0, כולל העומס הזמני, ומעטפת WALLAP כפי שבדוח.' : 'F_sus: עומסים ממושכים בלבד (עפר ומים). העומס הזמני קצר־המועד ושלבי הביצוע הזמניים של WALLAP לא נכנסים לבדיקת הסדיקה.'}</p></div>
-  <div class="grid2"><div class="panel"><h2 style="margin-bottom:8px">MCRACK · חישוב במפלס הקובע</h2><div class="eqs">${L.map(([a, b, c2]) => `<div><span>${a}</span><code>${b}</code><b>${c2}</b></div>`).join('')}</div><p class="hint" style="margin-top:8px">${pile ? 'בכלונס החישוב בקירוב: חתך מלבני שקול b = 0.8D, מוטות מרוכזים בצד.' : 'b = 1000 מ״מ.'} k1 = 0.8, k2 = 0.5, k<sub>t</sub> = 0.4.</p></div>
+  <div class="grid2"><div class="panel"><h2 style="margin-bottom:8px">MCRACK · חישוב במפלס הקובע</h2><div class="eqs">${L.map(([a, b, c2]) => `<div><span>${a}</span><code>${b}</code><b>${c2}</b></div>`).join('')}</div><p class="hint" style="margin-top:8px">${pile ? 'בכלונס: חתך עגול סדוק עם כלוב אחיד; המאמץ במוט הקיצוני, ρ<sub>p,eff</sub> מהמוטות שבתוך h<sub>c,eff</sub>.' : 'b = 1000 מ״מ.'} k1 = 0.8, k2 = 0.5, k<sub>t</sub> = 0.4.</p></div>
     <div class="panel"><div class="row" style="justify-content:center">${diag(m, fr, { ...sol, rows: sol.rows.map(r => ({ ...r, Mpos: r.MsPos, Mneg: r.MsNeg, wMmax: null, wMmin: null, c: {} })), cases: [] }, 'M', 210).replace('מעטפת מומנטים', 'M<sub>ser</sub>').replace('בהרס', 'שירות')}${wkDiag(m, fr, sol, 200)}</div></div></div>
   <div class="panel"><div class="phead"><h2>MSER / MCRACK לאורך הקיר</h2></div><div class="tscroll" style="max-height:460px"><table><thead><tr><th class="n">מפלס</th><th class="n">M<sub>ser</sub>+ ${u.Mm}</th><th class="n">A<sub>s</sub> חוץ</th><th class="n">σs</th><th class="n">wk חוץ</th><th class="n">M<sub>ser</sub>− ${u.Mm}</th><th class="n">A<sub>s</sub> פנים</th><th class="n">σs</th><th class="n">wk פנים</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
-function barList(j) { const m = j.m, sol = j.sol, out = []; for (const f of ['out', 'in']) { const F = sol.L.faces[f]; F.pieces.forEach((p, i) => out.push({ face: f, layer: 1, main: true, sp: F.sp, d: F.d, n: F.n, L: p.L, bot: p.bot, top: p.top, lap: i ? F.pieces[i - 1].top - p.bot : 0, ref: i ? `חפייה ${Lcm(F.pieces[i - 1].top - p.bot)} ס״מ עם המוט שמתחת` : 'מתחתית הברזל' })); F.adds.forEach(a => out.push({ face: f, layer: a.layer || 1, main: false, sp: a.sp, d: a.d, n: a.n, L: a.L, bot: a.bot, top: a.top, lap: 0, ref: a.ref ? a.ref.text : '' })); } return out; }
+function barList(j) { const m = j.m, sol = j.sol, out = []; if (sol.L.cage) { sol.L.cages.forEach((c, i) => { out.push({ face: 'cage', cage: i + 1, layer: 1, main: true, d: c.d, n: c.n, L: c.L, bot: c.bot, top: c.top, lap: c.lapBelow, ref: i ? `חפייה ${Lcm(c.lapBelow)} ס״מ עם כלוב ${i}` : 'מתחתית הברזל' }); if (c.n2) out.push({ face: 'cage', cage: i + 1, layer: 2, main: false, d: c.d2, n: c.n2, L: c.L, bot: c.bot, top: c.top, lap: 0, ref: 'טבעת פנימית באותו כלוב' }); }); return out; } for (const f of ['out', 'in']) { const F = sol.L.faces[f]; F.pieces.forEach((p, i) => out.push({ face: f, layer: 1, main: true, sp: F.sp, d: F.d, n: F.n, L: p.L, bot: p.bot, top: p.top, lap: i ? F.pieces[i - 1].top - p.bot : 0, ref: i ? `חפייה ${Lcm(F.pieces[i - 1].top - p.bot)} ס״מ עם המוט שמתחת` : 'מתחתית הברזל' })); F.adds.forEach(a => out.push({ face: f, layer: a.layer || 1, main: false, sp: a.sp, d: a.d, n: a.n, L: a.L, bot: a.bot, top: a.top, lap: 0, ref: a.ref ? a.ref.text : '' })); } return out; }
 const CHECKS = [['nosteel', m => `ללא ברזל ב-${Lcm(m.sec.noSteel)} ס״מ התחתונים`], ['starter', m => `קוץ מעל ראש הקיר: ${Lcm(m.sec.starter)} ס״מ`], ['laps', m => `חפיות 2Lb מחוץ לבתי העוגן (±${Lcm(m.sec.ancClear)} ס״מ)`], ['slabs', m => 'מפלסי התקרות והסמכים לפי אדריכלות'], ['k0', m => `לחץ עפר במצב הסופי: ${m.s2.K === 'K05' ? 'K0 = 0.5' : m.s2.K}`], ['wk', m => `רוחב סדק מותר ${m.sec.wkLim} מ״מ`], ['dims', m => 'מידות הקיר לפי התכנית']];
 // print a true-scale sheet of the section with its bars (the browser's print dialog saves it as PDF)
 const defScale = m => { const H = m.top - m.toe + 2; return H <= 19 ? 25 : H <= 38 ? 50 : 100; };
@@ -2148,7 +2290,7 @@ function exportSheet(j, scale) {
         <div>WALLAP ${esc(j.rep.runId)}</div>
         <div>${pile ? `כלונסאות Ø${Math.round(m.sec.D * 100)} @ ${m.sec.s} מ׳` : `קיר סלארי ${Math.round(m.sec.h * 100)} ס״מ`} · B${m.sec.fck} · ${m.sec.fyk === 500 ? 'פ500W' : 'פ400'} · כיסוי ${(m.sec.cover * 100).toFixed(1)} ס״מ</div>
         <div>ראש ${el(m.top)} · חפירה ${el(m.exc)} · תחתית ${el(m.toe)}</div>
-        <h3>רשימת ברזל</h3><table><thead><tr><th>סימון</th><th>מוט</th><th>L</th><th>ממפלס</th><th>עד</th></tr></thead><tbody>${barList(j).map(b => `<tr><td>${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}</td><td>${pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td>${Lcm(b.L)}</td><td>${el(b.bot)}</td><td>${el(b.top)}</td></tr><tr><td></td><td class="r k" colspan="4">${esc(b.ref)}</td></tr>`).join('')}</tbody></table>
+        <h3>רשימת ברזל</h3><table><thead><tr><th>סימון</th><th>מוט</th><th>L</th><th>ממפלס</th><th>עד</th></tr></thead><tbody>${barList(j).map(b => `<tr><td>${bMark(b)}</td><td>${pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td>${Lcm(b.L)}</td><td>${el(b.bot)}</td><td>${el(b.top)}</td></tr><tr><td></td><td class="r k" colspan="4">${esc(b.ref)}</td></tr>`).join('')}</tbody></table>
       </div>
       <div class="mid"><svg id="sec" xmlns="http://www.w3.org/2000/svg" width="560" height="${H}" style="font-family:var(--fm);font-size:10px"><g id="all">${inner}</g></svg>
         <div class="sbar"><i style="width:${k.toFixed(2)}px"></i>1 מ׳ · 1:${scale}</div></div>
@@ -2210,7 +2352,7 @@ function asDiag(m, fr, sol, W = 190) {
     s += `<path d="${path(pr, X, fr)}L${x0} ${fr.Y(pr.at(-1).y)}L${x0} ${fr.Y(pr[0].y)}Z" fill="${c}" opacity=".15"/><path d="${path(pr, X, fr)}" fill="none" stroke="${c}" stroke-width="1.5"/><path d="${path(rr, X, fr)}" fill="none" stroke="var(--envl)" stroke-width="1.6"/>`;
   }
   s += `<line x1="${x0}" x2="${x0}" y1="${fr.Y(m.top)}" y2="${fr.Y(m.toe)}" stroke="var(--wall)" stroke-width="1.5"/>` + lbl(6, PH - 6, 'ב.פ', 'var(--bin)', 'start') + lbl(W - 4, PH - 6, 'ב.ח', 'var(--bout)', 'end');
-  return fig('ברזל נדרש מול מסופק', m.sec.type === 'pile' ? 'סמ״ר לצד כלונס' : 'סמ״ר/מ׳ לפן', W, s);
+  return fig('ברזל נדרש מול מסופק', sol.L.cage ? 'סמ״ר בכלוב (סימטרי)' : 'סמ״ר/מ׳ לפן', W, s);
 }
 // tab 2: combined envelopes with the bar layout, bar list and export
 function tabLayout(j) {
@@ -2225,15 +2367,17 @@ function tabLayout(j) {
 document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-edopen]')) { const j = curJob(); if (j) j.editOpen = e.target.open; } }, true);
 function barEdit(t) {
   const j = curJob(), [f, b, fld] = t.dataset.be.split(':'), v = +t.value; if (!isFinite(v)) return;
-  const sol = j.sol, F = sol.L.faces[f], E = j.barEdits = j.barEdits || {}, e = E[f] = E[f] || {};
+  const sol = j.sol, E = j.barEdits = j.barEdits || {};
   const before = new Set(sol.crit), undo = JSON.stringify(j.barEdits);
+  if (f === 'cage') { const c = E.cage = E.cage || {}; if (b === 'all') c.n = Math.max(6, Math.round(v)); else (c.d = c.d || {})[+b] = Math.round(v); }
+  else { const F = sol.L.faces[f], e = E[f] = E[f] || {};
   if (b === 'main') e.main = { ...(e.main || {}), [fld]: fld === 'd' || fld === 'n' ? Math.round(v) : v };
   else { const isP = b[0] === 'p', i = +b.slice(1), bar = isP ? F.pieces[i] : F.adds[i], bag = isP ? (e.pieces = e.pieces || {}) : (e.adds = e.adds || {}), cur = { ...(bag[i] || {}) };
     if (fld === 'L') { cur.bot = bar.bot; cur.top = +(bar.bot + v / 100).toFixed(2); }
     else if (fld === 'bot' || fld === 'top') { cur.bot = fld === 'bot' ? v : bar.bot; cur.top = fld === 'top' ? v : bar.top; }
     else cur[fld] = fld === 'd' || fld === 'n' ? Math.round(v) : v;
     if (cur.top <= cur.bot) { showMsg('ראש המוט חייב להיות מעל התחתית.', 'crit'); render(); return; }
-    bag[i] = cur; }
+    bag[i] = cur; } }
   j.editOpen = true; resetJob(j); solveJob(j); render();
   const fresh = j.sol.crit.filter(w => !before.has(w));
   if (fresh.length) { const d = document.createElement('div'); d.className = 'modal'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
@@ -2251,6 +2395,11 @@ function barEditor(j) {
   const num = (key, f, v) => `<input type="number" step="0.05" data-be="${key}:${f}" value="${v.toFixed(2)}" style="width:84px">`;
   const lenIn = (key, L) => `<input type="number" step="5" data-be="${key}:L" value="${Math.round(L * 100)}" style="width:76px">`;
   let rows = '';
+  if (sol.L.cage) {
+    const cs = sol.L.cages;
+    rows += `<tr data-row="cage:n" class="${E.cage && E.cage.n ? 'edited' : ''}"><td><b>כל הכלובים</b></td><td></td><td><input type="number" min="6" step="1" data-be="cage:all:n" value="${cs[0].n}" style="width:64px"></td><td colspan="3" class="hint">מספר מוטות זהה בכל הכלובים · עד ${sol.L.nMax} בטבעת (מרווח ${cmS(sol.L.sMin)} ס״מ בהיקף)</td></tr>`;
+    cs.forEach((c, i) => rows += `<tr data-row="cage:${i}" class="${c.orig ? 'edited' : ''}"><td>כלוב ${i + 1}${c.n2 ? ` <span class="hint">+ ${c.n2}Ø${c.d2} פנימי</span>` : ''}</td><td>${dSel(`cage:${i}`, c.d)}</td><td>${c.n}</td><td>${el(c.bot)}</td><td>${el(c.top)}</td><td>${Lcm(c.L)}</td></tr>`);
+  } else
   for (const f of ['out', 'in']) { const F = sol.L.faces[f], fn = f === 'out' ? 'ב.ח' : 'ב.פ', em = E[f] || {};
     rows += `<tr data-row="${f}:main" class="${em.main ? 'edited' : ''}"><td><b>${fn}</b> ראשי</td><td>${dSel(`${f}:main`, F.d)}</td><td>${sSel(`${f}:main`, pile ? F.n : F.sp)}</td><td colspan="3" class="hint">לכל המוטות הראשיים בפן · חפייה ${Lcm(F.lap)}</td></tr>`;
     F.pieces.forEach((p, i) => rows += `<tr data-row="${f}:p${i}" class="${p.edited ? 'edited' : ''}"><td>${fn} ראשי · מוט ${i + 1}</td><td></td><td></td><td>${num(`${f}:p${i}`, 'bot', p.bot)}</td><td>${num(`${f}:p${i}`, 'top', p.top)}</td><td>${lenIn(`${f}:p${i}`, p.L)}</td></tr>`);
@@ -2261,7 +2410,7 @@ function barEditor(j) {
 }
 function tabList(j) {
   const m = j.m, sol = j.sol, pile = m.sec.type === 'pile';
-  const mark = b => `<span style="color:var(${b.face === 'out' ? '--bout' : '--bin'});font-weight:700">${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}</span>`;
+  const mark = b => `<span style="color:var(${b.face === 'in' ? '--bin' : '--bout'});font-weight:700">${bMark(b)}</span>`;
   const rows = barList(j).map(b => `<tr><td>${mark(b)}</td><td class="n">${pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`}</td><td class="n">${Lcm(b.L)}</td><td class="n">${el(b.bot)}</td><td class="n">${el(b.top)}</td><td class="txt">${esc(b.ref)}</td></tr>`).join('');
   const st = sol.stir.zones.map(z => `<tr><td class="n">Ø${z.d}@${cmS(z.sp)}</td><td class="n">${el(z.top)}</td><td class="n">${el(z.bot)}</td><td class="n">${Lcm(z.top - z.bot)}</td></tr>`).join('');
   const ck = j.checks || {};
@@ -2270,7 +2419,7 @@ function tabList(j) {
     <h3 style="margin:14px 0 4px">${pile ? sol.stir.tieType : `חישוקים וקלמרות · ${sol.stir.legs} רגליים למטר = 2 רגלי חישוק + ${sol.stir.ties} קלמרות באותו קוטר`}</h3><div class="tscroll"><table><thead><tr><th class="n">חישוק</th><th class="n">ממפלס</th><th class="n">עד</th><th class="n">אורך</th></tr></thead><tbody>${st}</tbody></table></div></div>
     </div>`;
 }
-function revitJSON(j) { const m = j.m, sol = j.sol, pile = m.sec.type === 'pile'; return JSON.stringify({ section: j.title, wallap: j.rep.runId, wall: pile ? { type: 'pile', D: m.sec.D, spacing: m.sec.s } : { type: 'diaphragm', thickness: m.sec.h }, cover: m.sec.cover, top: m.top, toe: m.toe, bars: barList(j).map(b => ({ face: b.face === 'out' ? 'exterior' : 'interior', layer: b.layer, role: b.main ? 'main' : 'additional', reference: b.ref, dia: b.d, count: pile ? b.n : null, spacing: pile ? null : b.sp, length: b.L, from: +b.bot.toFixed(2), to: +b.top.toFixed(2) })), stirrups: sol.stir.zones.map(z => ({ dia: z.d, spacing: z.sp, from: z.bot, to: z.top })) }, null, 1); }
+function revitJSON(j) { const m = j.m, sol = j.sol, pile = m.sec.type === 'pile'; return JSON.stringify({ section: j.title, wallap: j.rep.runId, wall: pile ? { type: 'pile', D: m.sec.D, spacing: m.sec.s } : { type: 'diaphragm', thickness: m.sec.h }, cover: m.sec.cover, top: m.top, toe: m.toe, bars: barList(j).map(b => ({ face: b.face === 'cage' ? 'cage-' + b.cage : b.face === 'out' ? 'exterior' : 'interior', layer: b.layer, role: b.main ? 'main' : 'additional', reference: b.ref, dia: b.d, count: pile ? b.n : null, spacing: pile ? null : b.sp, length: b.L, from: +b.bot.toFixed(2), to: +b.top.toFixed(2) })), stirrups: sol.stir.zones.map(z => ({ dia: z.d, spacing: z.sp, from: z.bot, to: z.top })) }, null, 1); }
 // settings: section, materials, factors, office rules
 function tabSet(j) {
   const m = j.m, sc = m.sec, pile = sc.type === 'pile', u = U();
@@ -2319,6 +2468,8 @@ function calcReport(j) {
     'לחץ העפר במצב הסופי נבנה שכבה אחר שכבה, Σ K0,i·γi·hi, עם משקל מרחבי γ לכל הגובה, בלי קשר למפלס מי התהום. לחץ המים γw·h מתווסף במלואו.',
     'עומס זמני K0,i·q מלבני בכל שכבה, ולפחות 1.5 t/m² כברירת מחדל.',
     'העוגנים אינם סמכים במצב הסופי. הם משפיעים רק דרך מעטפת שלבי הביצוע של WALLAP.',
+    'סמך התקרה במרכז התקרה: מפלס התקרה פחות חצי עובי (ברירת מחדל: עובי 30 ס״מ, כלומר 15 ס״מ מתחת למפלס).',
+    ...(pile ? [`כלונסאות: כלובים עגולים ואחידים, אותו מספר מוטות בכל הכלובים (הקוטר יכול להשתנות), כלובים באורך שווה; n ≤ 2π(R − c)/${cmS(sc.pileSpMin || 0.15)}; טבעת פנימית רק כשטבעת אחת של Ø32 אינה מספיקה.`] : []),
     `ללא ברזל ב-${Lcm(sc.noSteel)} ס״מ התחתונים; קוץ ${Lcm(sc.starter)} ס״מ מעל ראש הקיר.`,
     `מוטות ${sc.Lmin}–${sc.Lmax} מ׳; חפיות ≥ 2Lb מחוץ לבתי העוגן (±${Lcm(sc.ancClear)} ס״מ); חפייה ועיגון לפי B30 בהדבקה חלשה (יציקה בתמיסה).`,
     'כיסוי המעטפת לפי התקן, בלי חלוקה מחדש ובלי שיטוח שיאים; מעטפת מוזזת a_l = d ובדיקת עיגון.',
@@ -2368,12 +2519,12 @@ function calcReport(j) {
     <p class="k">ערכי σq ו-σw בכל שורה הם בתוך השכבה שמעל המפלס הרשום.</p>`);
 
   // 5. static scheme and cases
-  const sups = m.s2.slabs.map(s => [el(s.y), s.on ? 'סמך פרקי (תקרה)' : 'לא סמך']);
+  const sups = m.s2.slabs.map(s => [el(s.lvl ?? s.y), s.t ? `${Lcm(s.t)} ס״מ` : '–', el(s.y), s.on ? 'סמך פרקי' : 'לא סמך']);
   const FM = { slabs: 'קורה רציפה על התקרות', cantilever: 'קונזולה רתומה בבסיס (אין תקרות)', mechanism: 'מכניזם: אין סמכים מעל בסיס פרקי, אין פתרון' };
   const reactR = sol.cases.flatMap(c => c.react.map(r => [esc(c.label), esc(r.label), el(r.y), F(-r.F * per), r.type === 'fixed' ? Mx(r.Mr * per) : '–']));
   const anc = m.anchors.map(a => { const T = a.T ?? Math.round(a.H / Math.cos(a.incl * Math.PI / 180) / GW) * GW, lim = (sc.fluid === 'polymer' ? 45 : sc.ancMax || 60) * GW; return { c: [String(a.no ?? ''), el(a.y), a.incl + '°', fm(`H/cos α = ${n(a.H / GW, 1)}/cos ${a.incl}°`), `${n(T / GW, 0)} t/m`, esc(ancText(m, { ...a, T })), T <= lim + 1e-6 ? okb(true) : `<b class="bad">✗ מעל ${n(lim / GW, 0)} t</b>`], cls: T > lim + 1e-6 ? 'bad' : '' }; });
   sec('סכמה סטטית ומקרי עומס', `${eqs([['מודל', '', FM[sol.finalMode] || ''], ['בסיס', '', `${bc} במפלס ${el(m.base)}`], ['מקרים', '', sol.cases.map(c => esc(c.label)).join(' · ') || 'אין מקרה סופי'], ['WALLAP', `M, V × ${m.gWallap}`, 'מעטפת שלבי הביצוע מהדוח (שירות), מוגדלת להרס']])}
-    ${sups.length ? tbl(['מפלס', 'תקרה'], sups) : '<p>אין תקרות מוגדרות.</p>'}
+    ${sups.length ? tbl(['מפלס תקרה', 'עובי', 'סמך (מרכז התקרה)', 'מצב'], sups) : '<p>אין תקרות מוגדרות.</p>'}
     ${sol.finalMode === 'mechanism' ? '<p class="bad"><b>⚠ מכניזם:</b> במצב הסופי אין סמכים מעל בסיס פרקי, ולכן אין פתרון למצב הסופי. התכן בדוח זה לפי WALLAP בלבד ואינו תקף עד שיוגדרו סמכים או ריתום.</p>' : ''}
     ${reactR.length ? `<h3>תגובות סמכים (הרס, ${perU})</h3>` + tbl(['מצב', 'סמך', 'מפלס', 'R', 'M'], reactR) : ''}
     ${anc.length ? `<h3>עוגנים (שלבי ביצוע בלבד)</h3><p>הכוח בציר העוגן מחושב מהכוח האופקי ב-WALLAP ובזווית המחמירה מבין WALLAP והתכנית, ומעוגל לטון שלם. מגבלה: ${sc.fluid === 'polymer' ? '45 t (פולימר)' : `${sc.ancMax || 60} t (בנטונייט)`}.</p>` + tbl(['#', 'מפלס', 'α', 'חישוב T', 'T מעוגל', 'סימון', 'מגבלה'], anc) : ''}
@@ -2406,10 +2557,20 @@ function calcReport(j) {
     if (pile && prov > 0) { const Mrd = mrdCircle(prov, g, f, true); L.push(['M<sub>Rd</sub> במסופק', 'חתך עגול, תאימות עיבורים', `${Mx(Mrd)} ${okb(Mrd >= M * 0.999)}`]); }
     return `<h3>${out ? 'ב.ח · הפן לכיוון האדמה (M+)' : 'ב.פ · הפן לכיוון המגרש (M−)'}</h3>${eqs(L)}`;
   };
-  sec('כפיפה', face('out') + face('in'));
+  const ring = () => {
+    const L = sol.L, r = argmaxR(sol.rows, x => x.reqOut), M = Math.max(r.Mpos, -r.Mneg) * per, prov = r.provOut, minT = sc.rhoPile * g.Ac, need = Math.max(r.reqOut, minT), Mrd = mrdCircle(prov, g, f, false);
+    return `<p>הכלונס מזוין בכלובים עגולים ואחידים: אותו מספר מוטות בכל הכלובים, פרוסים שווה בהיקף; הקוטר יכול להשתנות מכלוב לכלוב. כלובים באורך שווה, בחפייה ≥ 2Lb.</p>` + eqs([['מפלס קובע', '', el(r.y)], ['M<sub>Ed</sub>', `max(M+, |M−|)·s`, `${Mx(M)} · ${caseName(sol, r.Mpos >= -r.Mneg ? r.govP : r.govN)}`],
+      ['A<sub>s,ULS</sub>', 'טבעת אחידה, תאימות עיבורים, εcu = 3.5‰, N = 0', `${n((r.ulsOut - r.AsN) / 100, 2)} cm²`], ['תוספת לכוח אנכי', `N·s/σN = ${n(r.N, 1)}·${per}/${n(sc.sigN, 0)}`, `${n(r.AsN / 100, 2)} cm²`],
+      ['A<sub>s,min</sub>', `${n(sc.rhoPile * 100, 2)}%·Ac`, `${n(minT / 100, 2)} cm²`], ['A<sub>s</sub> לסדיקה', `חתך עגול סדוק, w_k ≤ ${sc.wkLim} mm`, `${n(r.crOut / 100, 2)} cm²`],
+      ['<b>A<sub>s</sub> נדרש</b>', 'max(ULS + N, min, סדיקה)', `<b>${n(need / 100, 2)} cm²</b>`],
+      ['מוטות בטבעת', `n_max = 2π(R − c)/s_min = 2π·${n(L.Rc * 100, 1)}/${n(L.sMin * 100, 0)}`, `${L.nMax}`],
+      ['<b>מסופק</b>', esc(barsAt(sol, m, 'out', r.y)), `<b>${n(prov / 100, 2)} cm²</b> ${okb(prov >= need * 0.999)}`], ['M<sub>Rd</sub> במסופק', 'טבעת אחידה, תאימות עיבורים', `${Mx(Mrd)} ${okb(Mrd >= M * 0.999)}`]]) +
+      `<h3>כלובים</h3>` + tbl(['כלוב', 'מוטות', 'ממפלס', 'עד', 'L ס״מ', 'חפייה מתחת ס״מ', 'מרווח בהיקף ס״מ'], L.cages.map((c, i) => [String(i + 1), cageTxt(c), el(c.bot), el(c.top), Lcm(c.L), i ? Lcm(c.lapBelow) : '–', n(2 * Math.PI * L.Rc * 100 / c.n, 1)]));
+  };
+  sec(sol.L.cage ? 'כפיפה · כלוב הכלונס' : 'כפיפה', sol.L.cage ? ring() : face('out') + face('in'));
 
   // 8. shear
-  const rv = gv.V, k = Math.min(2, 1 + Math.sqrt(200 / g.d)), Asl = Math.min(rv.provOut, rv.provIn) * (pile ? 2 : 1), Ast = pile ? Asl / 2 : Asl, rhol = Math.min(0.02, Ast / (g.bw * g.d));
+  const rv = gv.V, k = Math.min(2, 1 + Math.sqrt(200 / g.d)), Asl = pile ? rv.provOut : Math.min(rv.provOut, rv.provIn), Ast = pile ? Asl / 2 : Asl, rhol = Math.min(0.02, Ast / (g.bw * g.d));
   const v1 = 0.18 / sc.gc * k * Math.cbrt(100 * rhol * sc.fck), vmin = 0.035 * k ** 1.5 * Math.sqrt(sc.fck);
   const legEff = pile ? Math.PI / 2 : sol.stir.legs, AswS = rv.spSt ? legEff * Math.PI * sol.stir.d ** 2 / 4 / rv.spSt : 0, minS = pile ? 0 : sc.rhoW * 1e6, needS = Math.max(rv.aswReq, minS);
   sec('גזירה', eqs([['מפלס קובע', '', el(rv.y)], ['V<sub>Ed</sub>', '', F(rv.VEd)],
@@ -2428,7 +2589,15 @@ function calcReport(j) {
     ['צירוף', '', sol.expo === 'ser' ? 'מצב סופי: עפר, זמני ומים ×1.0; ו-WALLAP כפי שבדוח' : 'מצב סופי: עפר ומים ×1.0 בלבד; ללא עומס זמני וללא שלבי WALLAP'],
     ['מפלס קובע · פן', '', `${el(rw.y)} · ${fk === 'out' ? 'ב.ח' : 'ב.פ'}`], ['M<sub>ser</sub>', '', Mx(c.M)],
     ['M<sub>cr</sub>', `fctm·b·h²/6 = ${n(c.fctm, 2)}·${n(c.b, 0)}·${n(c.h, 0)}²/6`, `${Mx(c.Mcr)} ${Math.abs(c.M) <= c.Mcr ? '→ לא נסדק' : '→ נסדק'}`], ['A<sub>s</sub> מסופק', esc(barsAt(sol, m, fk, rw.y)), `${n(c.As / 100, 2)} cm²`]];
-  if (c.cracked && isFinite(c.wk)) {
+  if (c.cracked && isFinite(c.wk) && c.ring) {
+    CL[4] = ['M<sub>cr</sub>', `fctm·π·D³/32 = ${n(c.fctm, 2)}·π·${n(c.D, 0)}³/32`, `${Mx(c.Mcr)} ${Math.abs(c.M) <= c.Mcr ? '→ לא נסדק' : '→ נסדק'}`];
+    CL.push(['α<sub>e</sub>', `Es/Ecm = 200000/${n(Ecm, 0)}`, n(c.ae, 2)], ['x', 'Σ(שטח בטון לחוץ·מרחק) = Σ αe·As,i·(yi − x), 24 מיקומי מוט בטבעת', `${n(c.x, 1)} mm`],
+      ['I<sub>cr</sub>', 'I_segment + Σ αe·As,i·(yi − x)²', `${n(c.Ic / 1e9, 3)}·10⁹ mm⁴`],
+      ['σ<sub>s</sub>', `αe·M·(d_max − x)/Icr , d_max = R + rs = ${n(c.d, 0)}`, `${n(c.sig, 1)} MPa`],
+      ['h<sub>c,eff</sub>', `min(2.5(D − d_max), (D − x)/3)`, `${n(c.hce, 1)} mm`], ['ρ<sub>p,eff</sub>', `As בתוך hc,eff / שטח קטע המעגל = ${n(c.AsEff, 0)}/…`, n(c.rpe, 5)],
+      ['ε<sub>sm</sub> − ε<sub>cm</sub>', `max( (σs − kt·fctm/ρp,eff·(1 + αe·ρp,eff))/Es , 0.6·σs/Es ), kt = 0.4`, `${n(c.de * 1000, 4)} ‰`],
+      ['s<sub>r,max</sub>', `3.4·c + 0.425·k1·k2·Ø/ρp,eff = 3.4·${n(c.c, 0)} + 0.425·0.8·0.5·${c.Ø}/${n(c.rpe, 5)}`, `${n(c.sr, 1)} mm`]);
+  } else if (c.cracked && isFinite(c.wk)) {
     const rho = c.As / (c.b * c.d);
     CL.push(['α<sub>e</sub>', `Es/Ecm = 200000/${n(Ecm, 0)}`, n(c.ae, 2)], ['ρ', `As/(b·d) = ${n(c.As, 0)}/(${n(c.b, 0)}·${n(c.d, 0)})`, n(rho, 5)],
       ['x', `d·(−αeρ + √((αeρ)² + 2αeρ))`, `${n(c.x, 1)} mm`], ['z', 'd − x/3', `${n(c.z, 1)} mm`],
@@ -2438,7 +2607,7 @@ function calcReport(j) {
       ['s<sub>r,max</sub>', `3.4·c + 0.425·k1·k2·Ø/ρp,eff = 3.4·${n(c.c, 0)} + 0.425·0.8·0.5·${c.Ø}/${n(c.rpe, 5)}`, `${n(c.sr, 1)} mm`]);
   }
   CL.push(['<b>w<sub>k</sub></b>', 's_r,max·(εsm − εcm)', `<b>${n(isFinite(c.wk) ? c.wk : NaN, 3)} mm</b> ≤ ${sc.wkLim} ${okb(c.wk <= sc.wkLim + 1e-6)}`]);
-  sec('סדיקה (מצב שירות)', eqs(CL) + `<p class="k">${pile ? 'בכלונס: חתך מלבני שקול b = 0.8D, d = D/2 + 0.8·rs.' : ''} c = כיסוי + חישוק. Ø בנוסחה: Ø${sc.bar} (מוט החישוב). k1 = 0.8, k2 = 0.5.</p>`);
+  sec('סדיקה (מצב שירות)', eqs(CL) + `<p class="k">${pile ? 'בכלונס: חתך עגול סדוק עם כלוב אחיד, המאמץ במוט הקיצוני.' : ''} c = כיסוי + חישוק. Ø בנוסחה: Ø${sc.bar} (מוט החישוב). k1 = 0.8, k2 = 0.5.</p>`);
 
   // 10. anchorage and laps
   const Ds = [...new Set(['out', 'in'].flatMap(fk => [sol.L.faces[fk].d, ...sol.L.faces[fk].adds.map(a => a.d)]))].sort((a, b) => a - b);
@@ -2456,7 +2625,7 @@ function calcReport(j) {
     tbl(['מפלס', 'M+', 'M−', 'V<sub>Ed</sub>', 'נדרש ב.ח', 'מסופק ב.ח', 'נדרש ב.פ', 'מסופק ב.פ', 'w<sub>k</sub>', 'V<sub>Rd,c</sub>', 'חישוק', ''], tr, 'small'));
 
   // 12. bars
-  const bl = barList(j).map(b => [`${b.layer === 2 ? 'ש.2 ' : ''}${b.face === 'out' ? 'ב.ח' : 'ב.פ'}${b.main ? ' ראשי' : ''}`, pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`, Lcm(b.L), el(b.bot), el(b.top), esc(b.ref)]);
+  const bl = barList(j).map(b => [`${bMark(b)}${b.main && b.face !== 'cage' ? ' ראשי' : ''}`, pile ? `${b.n}Ø${b.d}` : `Ø${b.d}@${cmS(b.sp)}`, Lcm(b.L), el(b.bot), el(b.top), esc(b.ref)]);
   sec('פריסת ברזל', tbl(['סימון', 'מוט', 'L ס״מ', 'ממפלס', 'עד', 'הערה'], bl) + (sol.L.edited && sol.L.edited.length ? '<p class="bad"><b>הפריסה כוללת שינויים ידניים של המהנדס.</b></p>' : '') + `<div class="figs">${section(m, fr, sol, Math.max(420, secW(sol) + 60))}</div>`);
 
   // 13. notes
@@ -2573,6 +2742,7 @@ app.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.file != null) { const f = [...t.files]; t.value = ''; if (f.length) openFiles(f); return; }
   if (t.dataset.as) { S.assign[t.dataset.as] = t.value || null; render(); return; }
+  if (t.dataset.slabt != null) { const j = S.jobs[+t.dataset.slabt], v = +t.value; if (isFinite(v) && v >= 0) { j.slabT = v / 100; resetJob(j); render(); } return; }
   if (t.dataset.slabs != null) { const j = S.jobs[+t.dataset.slabs]; j.slabs = listOf(t.value.replace(/\+/g, '')).sort((a, b) => b - a); resetJob(j); render(); return; }
   if (t.dataset.wk) { const j = curJob(); keepOver(j, 'sec.wkLim', +t.dataset.wk); resetJob(j); render(); return; }
   if ('ack' in t.dataset) { S.jobs[+t.dataset.ack].ack = t.checked; render(); return; }
